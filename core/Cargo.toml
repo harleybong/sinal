@@ -1,0 +1,8 @@
+[package]
+name = "sinal-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Núcleo do Sinal: WAV seco, medidor em dBFS, compensação de atraso e versões"
+
+[dependencies]
