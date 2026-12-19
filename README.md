@@ -1,1 +1,175 @@
 # Sinal
+
+Gravador seco por USB para Android, em português, com interface
+em Kotlin e núcleo em Rust.
+
+O Sinal nasceu de um problema simples: ligar um pedal ou
+microfone USB direto numa caixa de som soa limpo, mas gravar no
+celular costuma passar pelo processamento de voz do aparelho,
+com ganho automático, supressão de ruído e compressão. O Sinal
+escolhe a entrada USB pelo nome e grava o sinal como ele chega,
+em WAV PCM de 16 bits a 44,1 kHz, sem ganho automático, sem
+supressão de ruído e sem normalização escondida.
+
+Versão atual: 0.2.0.
+
+## O que ele faz
+
+- Detecta as entradas USB de áudio pelo nome que o Android
+  enxerga, inclusive duas ligadas por hub. Abrir o app com o
+  cabo já ligado, ligar o cabo com o app aberto, reconectar
+  e voltar ao app selecionam a entrada sozinhos e acordam o
+  medidor, sem tocar em Atualizar lista, que continua como
+  reserva manual. Uma única entrada conectada seleciona
+  sozinha, a escolha guardada volta sozinha ao reconectar e,
+  com duas em hub, a escolha só muda pelo toque.
+- Fixa a entrada escolhida, pede a fonte crua do Android
+  quando o aparelho declara suporte e confere qual entrada
+  entrou de verdade antes de gravar. Se o Android rotear para
+  outra entrada, a captura para e explica, em vez de gravar o
+  microfone errado em silêncio.
+- Desliga ganho automático, supressão de ruído e cancelamento
+  de eco da sessão quando esses efeitos existem, e mostra o
+  resultado no diagnóstico.
+- Grava WAV seco em 44,1 kHz, estéreo quando a entrada declara
+  dois canais e mono quando declara um só, sem downmix
+  escondido. A gravação continua com a tela apagada, com
+  notificação e botão de parar.
+- Segunda faixa separada opcional: outro aparelho ao mesmo
+  tempo, dois USB no hub ou USB mais o microfone interno do
+  celular, escolhido pelo nome e nunca o mesmo aparelho nas
+  duas faixas. Medidor por faixa, roteamento real conferido
+  nas duas capturas e dois WAV separados da mesma sessão,
+  começando e parando juntos, agrupados na biblioteca. Se o
+  Android silenciar uma captura ou rotear para o aparelho
+  errado, a tela avisa em vez de gravar silêncio calado.
+- Medidor de nível de verdade em dBFS, com pico, RMS,
+  retenção de pico e aviso de clipping, calculado no núcleo
+  Rust a partir do PCM cru.
+- Retorno de áudio ao vivo, desligado por padrão e com volume
+  inicial baixo: ouça a faixa 1, a faixa 2 ou as duas
+  misturadas só na cópia ouvida, enquanto monitora e
+  enquanto grava. Ligado, ele continua tocando em segundo
+  plano e com a tela apagada até ser desligado, com
+  notificação visível, ação de desligar e consumo de bateria
+  enquanto estiver ligado. Parar a gravação não desliga o
+  retorno e desligar o retorno não para a gravação. Volume
+  separado e saída escolhida pelo
+  nome quando houver mais de uma. No Automático, fone quando
+  houver e, sem fone, o alto-falante do celular, nunca a
+  saída USB do próprio pedal. O cartão Retorno mostra a
+  saída real confirmada pelo Android, os quadros escritos e
+  descartados e os volumes do retorno e de mídia do
+  aparelho. O ganho vale só para a cópia ouvida, com
+  saturação segura, e nunca altera o PCM gravado nem o
+  medidor. Se o retorno atrasar, quadros são descartados só
+  do retorno, nunca do WAV.
+- Faixa guia opcional no cartão Faixa guia da aba Gravar:
+  escolha um arquivo de áudio pelo seletor de documento do
+  Android, sem permissão ampla de armazenamento, com
+  permissão persistente de leitura quando o Android der.
+  Ao reabrir o app, a guia volta se a permissão ainda valer;
+  se não valer, a tela pede para escolher o arquivo de novo.
+  Com a guia armada, ela toca junto com a gravação e para
+  junto ao parar, inclusive pela notificação. Com a contagem
+  de 3 segundos ligada, a gravação começa na hora do toque e
+  a guia entra após a contagem, com os primeiros 3 segundos
+  do WAV antes dela; sem contagem, a guia começa junto. Se
+  a guia terminar antes, a gravação continua, e dá para
+  repetir a guia. Volume próprio, saída reaproveitando a
+  escolha do cartão Retorno, tocando mesmo com o retorno
+  desligado, e prévia com ouvir, pausar e continuar. A guia
+  nunca entra no WAV: é só reprodução, sem caminho de
+  mistura para o arquivo.
+- Biblioteca das gravações com ouvir, buscar na faixa,
+  compartilhar e apagar, agrupando as duas faixas da mesma
+  sessão num cartão só. Gravação interrompida por queda do
+  app é recuperada na abertura seguinte.
+- Calibração de atraso por entrada, com estimativa do
+  pipeline de áudio do Android, ajuste manual fino e
+  compensação explícita na gravação seguinte: atraso positivo
+  apara o começo da faixa, valor negativo acrescenta silêncio
+  no começo. Desligar a compensação grava o arquivo bruto.
+- Interface para celular e tablet: barra flutuante no
+  celular, trilho lateral e duas colunas a partir de 600dp de
+  largura, retrato e paisagem sem travar orientação. Temas
+  claro, escuro e preto OLED.
+- Atualização automática pelas releases do GitHub do projeto,
+  com progresso de download, conferência de tamanho e hash
+  quando a release fornece, e instalador do Android para
+  confirmar. Sem conta, sem nuvem e sem rastreador: a rede só
+  entra na verificação de atualização e no Ko-fi, ao tocar.
+
+## Uso com pedal e microfone USB
+
+Ligue o Tank-G v2 ou outro microfone USB no celular ou no
+tablet, direto ou por hub. Abra o Sinal, permita o microfone
+quando o Android pedir e escolha a entrada pelo nome na tela
+Gravar. Espere o aviso de entrada confirmada, confira o
+medidor tocando ou falando e toque em Gravar.
+
+Se o nível ficar baixo ou alto demais, ajuste no pedal, no
+microfone ou na interface USB. O Sinal não corrige ganho por
+você, porque corrigir ganho era justamente o problema.
+
+## Limites honestos
+
+- A fonte crua depende do aparelho. Quando o Android não
+  declara suporte à fonte sem processamento, o Sinal usa a
+  fonte de reconhecimento de voz, que a documentação oficial
+  descreve sem ganho automático nem supressão de ruído, e
+  mostra na tela qual fonte entrou.
+- Se a entrada USB não declarar 44,1 kHz, o arquivo sai em
+  44,1 kHz, mas o Android pode converter a taxa antes de
+  entregar o áudio. O Sinal avisa quando isso pode acontecer.
+- Captura simultânea de dois aparelhos depende do Android e
+  do aparelho: o sistema pode silenciar uma das capturas ou
+  recusar o segundo aparelho. O Sinal confere o roteamento
+  real das duas, lê o aviso de captura silenciada quando o
+  Android entrega esse relato e mostra aviso na tela, mas só
+  o teste no aparelho real prova a captura simultânea.
+- O retorno pelo celular tem atraso perceptível, maior ainda
+  no Bluetooth. Com alto-falante e microfone USB, cuidado com
+  microfonia. Com um pedal como o Tank-G, o fone direto no
+  pedal é o retorno imediato e o retorno do app pode dobrar o
+  som se os dois estiverem audíveis.
+- A sincronia da faixa guia é de partida, sem trava de
+  relógio entre a reprodução e a captura: em gravação longa,
+  guia e faixa gravada podem derivar um pouco uma da outra.
+  Com a guia no alto-falante e o microfone interno do
+  celular na faixa 2, a guia pode vazar pelo ar para a
+  faixa 2. Fone recomendado. Fixar a saída da guia pelo
+  nome usa recurso do Android 9 em diante; em Android mais
+  antigo a guia segue o roteamento padrão do sistema.
+- A calibração mede a estimativa que o Android conhece do
+  pipeline de captura. Ela não inclui atraso que o sistema não
+  conhece, como o do próprio aparelho USB. O ajuste manual
+  existe para alinhar de ouvido.
+- Sem root, o Android não instala atualização em silêncio. O
+  Sinal baixa e confere o APK e abre o instalador para você
+  confirmar.
+
+## Construção
+
+Interface Android em Kotlin programático, sem dependências
+pesadas, e núcleo Rust via NDK para cabeçalho WAV, medidor em
+dBFS, compensação de atraso e comparação de versões.
+
+```sh
+cargo test --workspace
+cd android
+gradle assembleDebug
+```
+
+O APK de release sai assinado com chave própria. Os segredos
+de assinatura ficam fora do repositório e o workflow de
+release falha alto sem eles, sem publicar APK sem assinatura.
+
+## Apoie o projeto
+
+Se o Sinal ajudar no seu som, você pode apoiar o projeto pelo
+Ko-fi: https://ko-fi.com/harleynascimento
+
+## Licença
+
+MIT. Veja o arquivo LICENSE.
