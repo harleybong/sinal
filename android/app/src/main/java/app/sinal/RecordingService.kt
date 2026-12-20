@@ -43,7 +43,7 @@ class RecordingService : Service(), AudioEngine.Listener {
 
     // Guardas da partida. O serviço só pode se mandar parar
     // depois que o primeiro plano subiu. Sem isso, um estado
-    // inicial "não gravando" encerrava o serviço ainda no
+    // inicial I18n.s(R.string.s664) encerrava o serviço ainda no
     // onCreate, antes do onStartCommand, e o Android matava o
     // processo com ForegroundServiceDidNotStartInTimeException
     // mesmo com o arquivo já criado. Causa provada pela
@@ -53,8 +53,13 @@ class RecordingService : Service(), AudioEngine.Listener {
     private var returnStarted = false
     private var listenerRegistered = false
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(I18n.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        I18n.init(this)
         RecordingTrace.install(this)
         try {
             // Sem addListener aqui de propósito: o ouvinte só
@@ -64,7 +69,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             AudioEngine.init(this)
         } catch (failure: Throwable) {
             AudioEngine.reportServiceFailure(
-                "criar serviço de gravação e retorno",
+                I18n.s(R.string.s665),
                 failure,
             )
         }
@@ -80,17 +85,17 @@ class RecordingService : Service(), AudioEngine.Listener {
             val state = AudioEngine.state()
             if (state.recording) {
                 AudioEngine.stopRecording(
-                    "O serviço falhou e o arquivo foi fechado " +
-                        "até onde deu.",
+                    I18n.s(R.string.s666) +
+                        I18n.s(R.string.s667),
                 )
             }
             if (!state.recording && !state.monitorEnabled) {
                 AudioEngine.reportServiceFailure(
-                    "partida do serviço de gravação e retorno",
+                    I18n.s(R.string.s668),
                     failure,
                 )
             } else {
-                Log.e("Sinal", "Falha no serviço compartilhado", failure)
+                Log.e("Sinal", I18n.s(R.string.s669), failure)
             }
             val after = AudioEngine.state()
             if (!after.recording && !after.monitorEnabled) {
@@ -165,7 +170,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 if (alreadyForeground) {
                     RecordingTrace.mark(
                         this,
-                        "primeiro plano já estava de pé pelo retorno",
+                        I18n.s(R.string.s670),
                     )
                 }
                 if (!AudioEngine.startRecording(compensation)) {
@@ -186,7 +191,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 registerListener()
                 RecordingTrace.mark(
                     this,
-                    "ouvinte do serviço ligado depois do primeiro plano",
+                    I18n.s(R.string.s671),
                 )
                 updateNotification()
             }
@@ -205,7 +210,7 @@ class RecordingService : Service(), AudioEngine.Listener {
         startForegroundWithNotification()
         foregroundStarted = true
         if (traceRecording) {
-            RecordingTrace.mark(this, "serviço em primeiro plano subiu")
+            RecordingTrace.mark(this, I18n.s(R.string.s672))
         }
     }
 
@@ -223,7 +228,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             } catch (failure: Throwable) {
                 Log.e(
                     "Sinal",
-                    "Primeiro plano não subiu nem no fechamento",
+                    I18n.s(R.string.s673),
                     failure,
                 )
             }
@@ -264,7 +269,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 updateNotification()
             }
         } catch (failure: Throwable) {
-            Log.e("Sinal", "Falha ao encerrar serviço pela tela", failure)
+            Log.e("Sinal", I18n.s(R.string.s674), failure)
         }
     }
 
@@ -281,11 +286,11 @@ class RecordingService : Service(), AudioEngine.Listener {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Gravação e retorno",
+                I18n.s(R.string.s675),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Aviso enquanto o Sinal grava ou " +
-                    "mantém o retorno ligado"
+                description = I18n.s(R.string.s676) +
+                    I18n.s(R.string.s677)
             }
             manager.createNotificationChannel(channel)
         }
@@ -305,41 +310,41 @@ class RecordingService : Service(), AudioEngine.Listener {
         val title = when {
             state.recording && state.recordingDual &&
                 state.monitorEnabled ->
-                "Sinal gravando duas faixas com retorno"
+                I18n.s(R.string.s678)
             state.recording && state.recordingDual ->
-                "Sinal gravando duas faixas"
+                I18n.s(R.string.s679)
             state.recording && state.monitorEnabled ->
-                "Sinal gravando com retorno"
-            state.recording -> "Sinal gravando"
-            state.monitorEnabled -> "Retorno do Sinal ligado"
+                I18n.s(R.string.s680)
+            state.recording -> I18n.s(R.string.s681)
+            state.monitorEnabled -> I18n.s(R.string.s682)
             else -> "Sinal"
         }
         val guideNote = when {
             state.recording && state.guideCountingDown ->
-                ". Faixa guia entra após a contagem"
+                I18n.s(R.string.s683)
             state.recording && state.guidePlaying ->
-                ". Faixa guia tocando junto"
+                I18n.s(R.string.s684)
             else -> ""
         }
         val text = when {
             state.recording && state.recordingDual ->
-                "Dois WAV secos separados da mesma sessão" +
+                I18n.s(R.string.s685) +
                     if (state.silenceWarning.isNotBlank()) {
-                        ". Atenção ao aviso de silêncio no app"
+                        I18n.s(R.string.s686)
                     } else {
                         ""
                     } + guideNote
             state.recording && state.monitorEnabled ->
-                "WAV seco e retorno ao vivo pela entrada escolhida" +
+                I18n.s(R.string.s687) +
                     guideNote
             state.recording ->
-                "WAV seco pela entrada escolhida" + guideNote
+                I18n.s(R.string.s688) + guideNote
             state.monitorEnabled && state.selected == null &&
                 state.monitorSource != 2 ->
-                "Esperando a entrada voltar"
+                I18n.s(R.string.s689)
             state.monitorEnabled ->
-                "Tocando em segundo plano até você desligar"
-            else -> "Entrada USB"
+                I18n.s(R.string.s690)
+            else -> I18n.s(R.string.s691)
         }
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.presence_audio_online)
@@ -362,7 +367,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             builder.addAction(
                 Notification.Action.Builder(
                     android.R.drawable.ic_media_pause,
-                    "Parar gravação",
+                    I18n.s(R.string.s442),
                     stopIntent,
                 ).build(),
             )
@@ -380,7 +385,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             builder.addAction(
                 Notification.Action.Builder(
                     android.R.drawable.ic_media_pause,
-                    "Desligar retorno",
+                    I18n.s(R.string.s692),
                     stopReturnIntent,
                 ).build(),
             )
@@ -396,7 +401,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 buildNotification(),
             )
         } catch (failure: Throwable) {
-            Log.e("Sinal", "Falha ao atualizar notificação", failure)
+            Log.e("Sinal", I18n.s(R.string.s693), failure)
         }
     }
 
@@ -440,11 +445,11 @@ class RecordingService : Service(), AudioEngine.Listener {
                 } else {
                     ctx.startService(intent)
                 }
-                RecordingTrace.mark(ctx, "serviço de gravação solicitado")
+                RecordingTrace.mark(ctx, I18n.s(R.string.s694))
                 true
             } catch (failure: Throwable) {
                 AudioEngine.reportServiceFailure(
-                    "solicitar serviço em primeiro plano",
+                    I18n.s(R.string.s695),
                     failure,
                 )
                 false
@@ -483,7 +488,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             try {
                 AudioEngine.stopRecording()
             } catch (failure: Throwable) {
-                Log.e("Sinal", "Falha ao parar gravação pela tela", failure)
+                Log.e("Sinal", I18n.s(R.string.s696), failure)
             }
             if (!AudioEngine.state().monitorEnabled) {
                 try {
@@ -493,7 +498,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 } catch (failure: Throwable) {
                     Log.e(
                         "Sinal",
-                        "Falha ao encerrar serviço de gravação",
+                        I18n.s(R.string.s697),
                         failure,
                     )
                 }
@@ -505,7 +510,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             try {
                 AudioEngine.setMonitorEnabled(false)
             } catch (failure: Throwable) {
-                Log.e("Sinal", "Falha ao desligar retorno", failure)
+                Log.e("Sinal", I18n.s(R.string.s698), failure)
             }
             if (!AudioEngine.state().recording) {
                 try {
@@ -515,7 +520,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 } catch (failure: Throwable) {
                     Log.e(
                         "Sinal",
-                        "Falha ao encerrar serviço do retorno",
+                        I18n.s(R.string.s699),
                         failure,
                     )
                 }
@@ -555,7 +560,7 @@ class StopRecordingReceiver : BroadcastReceiver() {
                 }
             }
         } catch (failure: Throwable) {
-            Log.e("Sinal", "Falha na ação da notificação", failure)
+            Log.e("Sinal", I18n.s(R.string.s700), failure)
         }
     }
 }

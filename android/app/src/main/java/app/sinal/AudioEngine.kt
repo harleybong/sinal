@@ -359,9 +359,9 @@ object AudioEngine {
     private var recordingIssue = ""
 
     private fun noteDiagnostic(stage: String, failure: Throwable) {
-        val line = "Etapa " + stage + ": " +
+        val line = I18n.s(R.string.s001) + stage + ": " +
             failure.javaClass.simpleName + ": " +
-            (failure.message ?: "sem mensagem")
+            (failure.message ?: I18n.s(R.string.s002))
         synchronized(lock) { diagnosticError = line }
         Log.e("Sinal", line, failure)
     }
@@ -372,15 +372,15 @@ object AudioEngine {
      * oferece o caminho direto com o app aberto.
      */
     fun reportServiceFailure(stage: String, failure: Throwable) {
-        val line = "Etapa " + stage + ": " +
+        val line = I18n.s(R.string.s001) + stage + ": " +
             failure.javaClass.simpleName + ": " +
-            (failure.message ?: "sem mensagem")
+            (failure.message ?: I18n.s(R.string.s002))
         synchronized(lock) {
             diagnosticError = line
             recordingIssue = line
             serviceFailed = true
-            error = "O serviço em primeiro plano não subiu. " +
-                "Nada foi gravado ainda."
+            error = I18n.s(R.string.s003) +
+                I18n.s(R.string.s004)
         }
         Log.e("Sinal", line, failure)
         appContext?.let { RecordingTrace.markFailed(it, stage, failure) }
@@ -389,14 +389,14 @@ object AudioEngine {
 
     /** Falha ao subir o serviço do retorno em segundo plano. */
     fun reportReturnServiceFailure(failure: Throwable) {
-        val line = "Etapa subir serviço do retorno: " +
+        val line = I18n.s(R.string.s005) +
             failure.javaClass.simpleName + ": " +
-            (failure.message ?: "sem mensagem")
+            (failure.message ?: I18n.s(R.string.s002))
         synchronized(lock) {
             diagnosticError = line
-            monitorError = "O retorno não conseguiu ficar em " +
-                "segundo plano. Mantenha o Sinal aberto ou " +
-                "desligue e ligue o retorno de novo."
+            monitorError = I18n.s(R.string.s006) +
+                I18n.s(R.string.s007) +
+                I18n.s(R.string.s008)
         }
         Log.e("Sinal", line, failure)
         notifyListeners(structural = true)
@@ -438,13 +438,13 @@ object AudioEngine {
                 restoreGuideLocked(ctx)
             }
         } catch (failure: Throwable) {
-            noteDiagnostic("iniciar motor de áudio", failure)
+            noteDiagnostic(I18n.s(R.string.s009), failure)
             return
         }
         try {
             registerDeviceCallback()
         } catch (failure: Throwable) {
-            noteDiagnostic("registrar aviso de aparelhos de áudio", failure)
+            noteDiagnostic(I18n.s(R.string.s010), failure)
         }
         refreshDevices()
         // Prepara a guia restaurada na thread principal, sem
@@ -458,7 +458,7 @@ object AudioEngine {
                 try {
                     prepareGuidePlayer()
                 } catch (failure: Throwable) {
-                    noteDiagnostic("preparar faixa guia restaurada", failure)
+                    noteDiagnostic(I18n.s(R.string.s011), failure)
                 }
             }
         }
@@ -500,9 +500,9 @@ object AudioEngine {
         if (!stillAllowed) {
             guidePermissionLost = true
             guideEnabled = false
-            guideError = "A permissão de leitura da faixa guia " +
-                "não vale mais. Escolha o arquivo de novo no " +
-                "cartão Faixa guia para ela voltar."
+            guideError = I18n.s(R.string.s012) +
+                I18n.s(R.string.s013) +
+                I18n.s(R.string.s014)
         }
     }
 
@@ -513,7 +513,7 @@ object AudioEngine {
         try {
             listener.onState(snapshot(), true)
         } catch (failure: Throwable) {
-            noteDiagnostic("entregar estado inicial à tela", failure)
+            noteDiagnostic(I18n.s(R.string.s015), failure)
         }
     }
 
@@ -613,10 +613,10 @@ object AudioEngine {
             } else if (!guidePermissionPersistent &&
                 guideUri.isNotBlank()
             ) {
-                "O Android não deu permissão permanente para " +
-                    "este arquivo. A guia funciona agora, mas " +
-                    "pode pedir para escolher de novo ao " +
-                    "reabrir o Sinal."
+                I18n.s(R.string.s016) +
+                    I18n.s(R.string.s017) +
+                    I18n.s(R.string.s018) +
+                    I18n.s(R.string.s019)
             } else {
                 ""
             },
@@ -633,7 +633,7 @@ object AudioEngine {
                 try {
                     listener.onState(state, structural)
                 } catch (failure: Throwable) {
-                    noteDiagnostic("atualizar tela pelo motor de áudio", failure)
+                    noteDiagnostic(I18n.s(R.string.s020), failure)
                 }
             }
         }
@@ -676,12 +676,12 @@ object AudioEngine {
                     ) {
                         stopRecording(
                             if (removedSecond && !removedSelected) {
-                                "O aparelho da faixa 2 foi desconectado. " +
-                                    "A sessão foi fechada até onde deu, " +
-                                    "nos dois arquivos."
+                                I18n.s(R.string.s021) +
+                                    I18n.s(R.string.s022) +
+                                    I18n.s(R.string.s023)
                             } else {
-                                "A entrada da faixa 1 foi desconectada. " +
-                                    "A gravação foi fechada até onde deu."
+                                I18n.s(R.string.s024) +
+                                    I18n.s(R.string.s025)
                             },
                         )
                         if (removedSelected) stopCapture()
@@ -689,14 +689,14 @@ object AudioEngine {
                     } else {
                         if (removedSelected && snapshot().monitoring) {
                             synchronized(lock) {
-                                error = "A entrada da faixa 1 foi desconectada."
+                                error = I18n.s(R.string.s026)
                             }
                             stopCapture()
                         }
                         if (removedSecond && snapshot().secondMonitoring) {
                             synchronized(lock) {
                                 secondError =
-                                    "O aparelho da faixa 2 foi desconectado."
+                                    I18n.s(R.string.s027)
                             }
                             stopSecondCapture()
                         }
@@ -711,8 +711,8 @@ object AudioEngine {
                     }
                     if (removedOutput && snapshot().monitorEnabled) {
                         stopMonitorTrack(
-                            "A saída do retorno foi desconectada. " +
-                                "O retorno parou e a gravação continua intacta.",
+                            I18n.s(R.string.s028) +
+                                I18n.s(R.string.s029),
                             disable = true,
                         )
                     }
@@ -726,8 +726,8 @@ object AudioEngine {
                         // A guia para com aviso, a gravação
                         // continua intacta.
                         stopGuidePlayback(
-                            "A saída da faixa guia foi desconectada. " +
-                                "A guia parou e a gravação continua intacta.",
+                            I18n.s(R.string.s030) +
+                                I18n.s(R.string.s031),
                         )
                     }
                     refreshDevices()
@@ -739,17 +739,17 @@ object AudioEngine {
             )
         } catch (failure: Throwable) {
             synchronized(lock) { deviceCallbackRegistered = false }
-            noteDiagnostic("registrar aviso de aparelhos de áudio", failure)
+            noteDiagnostic(I18n.s(R.string.s010), failure)
         }
     }
 
     private fun typeLabel(type: Int): String = when (type) {
-        AudioDeviceInfo.TYPE_USB_DEVICE -> "Aparelho USB"
-        AudioDeviceInfo.TYPE_USB_HEADSET -> "Fone USB"
-        AudioDeviceInfo.TYPE_USB_ACCESSORY -> "Acessório USB"
-        AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Microfone interno"
-        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Fone com fio e microfone"
-        else -> "Entrada de áudio"
+        AudioDeviceInfo.TYPE_USB_DEVICE -> I18n.s(R.string.s032)
+        AudioDeviceInfo.TYPE_USB_HEADSET -> I18n.s(R.string.s033)
+        AudioDeviceInfo.TYPE_USB_ACCESSORY -> I18n.s(R.string.s034)
+        AudioDeviceInfo.TYPE_BUILTIN_MIC -> I18n.s(R.string.s035)
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> I18n.s(R.string.s036)
+        else -> I18n.s(R.string.s037)
     }
 
     private fun isUsefulInput(type: Int): Boolean = type in setOf(
@@ -762,22 +762,22 @@ object AudioEngine {
 
     private fun outputTypeLabel(type: Int): String = when (type) {
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
-        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE -> "Alto-falante"
-        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Fone com fio e microfone"
-        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Fone com fio"
-        AudioDeviceInfo.TYPE_USB_DEVICE -> "Aparelho USB"
-        AudioDeviceInfo.TYPE_USB_HEADSET -> "Fone USB"
-        AudioDeviceInfo.TYPE_USB_ACCESSORY -> "Acessório USB"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE -> I18n.s(R.string.s038)
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> I18n.s(R.string.s036)
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> I18n.s(R.string.s039)
+        AudioDeviceInfo.TYPE_USB_DEVICE -> I18n.s(R.string.s032)
+        AudioDeviceInfo.TYPE_USB_HEADSET -> I18n.s(R.string.s033)
+        AudioDeviceInfo.TYPE_USB_ACCESSORY -> I18n.s(R.string.s034)
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
-        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth de chamada"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> I18n.s(R.string.s040)
         AudioDeviceInfo.TYPE_HDMI,
         AudioDeviceInfo.TYPE_HDMI_ARC,
         AudioDeviceInfo.TYPE_HDMI_EARC -> "HDMI"
-        AudioDeviceInfo.TYPE_LINE_ANALOG -> "Saída de linha"
-        AudioDeviceInfo.TYPE_LINE_DIGITAL -> "Saída digital"
+        AudioDeviceInfo.TYPE_LINE_ANALOG -> I18n.s(R.string.s041)
+        AudioDeviceInfo.TYPE_LINE_DIGITAL -> I18n.s(R.string.s042)
         AudioDeviceInfo.TYPE_DOCK,
-        AudioDeviceInfo.TYPE_DOCK_ANALOG -> "Base"
-        else -> "Saída de áudio"
+        AudioDeviceInfo.TYPE_DOCK_ANALOG -> I18n.s(R.string.s043)
+        else -> I18n.s(R.string.s044)
     }
 
     private fun isUsefulOutput(type: Int): Boolean = type in setOf(
@@ -881,7 +881,7 @@ object AudioEngine {
         try {
             refreshDevicesInternal()
         } catch (failure: Throwable) {
-            noteDiagnostic("enumerar entradas e saídas de áudio", failure)
+            noteDiagnostic(I18n.s(R.string.s045), failure)
             notifyListeners(structural = true)
         }
     }
@@ -889,8 +889,8 @@ object AudioEngine {
     private fun refreshDevicesInternal() {
         val manager = audioManager ?: run {
             synchronized(lock) {
-                diagnosticError = "Etapa enumerar aparelhos de áudio: " +
-                    "AudioManager indisponível neste aparelho."
+                diagnosticError = I18n.s(R.string.s046) +
+                    I18n.s(R.string.s047)
             }
             return
         }
@@ -924,11 +924,11 @@ object AudioEngine {
                 ?.takeIf { it.isNotBlank() }
             val plainName = when {
                 info.type == AudioDeviceInfo.TYPE_BUILTIN_MIC ->
-                    "Microfone interno do celular"
+                    I18n.s(R.string.s048)
                 product != null -> product
                 info.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ->
-                    "Microfone do fone com fio"
-                else -> "Entrada USB sem nome"
+                    I18n.s(R.string.s049)
+                else -> I18n.s(R.string.s050)
             }
             val name = if (duplicate) {
                 plainName + " (" + ordinal + ")"
@@ -940,8 +940,8 @@ object AudioEngine {
             val parts = mutableListOf(typeLabel(info.type))
             if (counts.isNotEmpty()) {
                 parts.add(
-                    counts.joinToString(" ou ") {
-                        if (it == 1) "1 canal" else "$it canais"
+                    counts.joinToString(I18n.s(R.string.s051)) {
+                        if (it == 1) I18n.s(R.string.s052) else I18n.s(R.string.s053, it)
                     },
                 )
             }
@@ -971,7 +971,7 @@ object AudioEngine {
             val product = info.productName?.toString()?.trim()
                 ?.takeIf { it.isNotBlank() }
             val name = when {
-                info.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Alto-falante"
+                info.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> I18n.s(R.string.s038)
                 product != null -> product
                 else -> label
             }
@@ -1051,7 +1051,7 @@ object AudioEngine {
                         .apply()
                 }
                 if (secondSelectedKey in presentKeys &&
-                    secondError.startsWith("O aparelho da faixa 2 foi")
+                    secondError.startsWith(I18n.s(R.string.s054))
                 ) {
                     secondError = ""
                 }
@@ -1070,12 +1070,12 @@ object AudioEngine {
                 peakDb = -120.0
                 rmsDb = -120.0
                 if (hadSelectedPresent && !recording) {
-                    error = "A entrada da faixa 1 foi desconectada. " +
-                        "Ligue o cabo de novo que ela volta sozinha."
+                    error = I18n.s(R.string.s024) +
+                        I18n.s(R.string.s055)
                 }
-            } else if (error.startsWith("A entrada USB foi desconectada") ||
-                error.startsWith("A entrada da faixa 1 foi desconectada") ||
-                error.startsWith("Nenhuma entrada USB escolhida")
+            } else if (error.startsWith(I18n.s(R.string.s056)) ||
+                error.startsWith(I18n.s(R.string.s057)) ||
+                error.startsWith(I18n.s(R.string.s058))
             ) {
                 error = ""
             }
@@ -1129,7 +1129,7 @@ object AudioEngine {
             try {
                 startMonitorInternal()
             } catch (failure: Throwable) {
-                noteDiagnostic("retomar monitor da entrada", failure)
+                noteDiagnostic(I18n.s(R.string.s059), failure)
                 notifyListeners(structural = true)
             }
         }
@@ -1137,7 +1137,7 @@ object AudioEngine {
             try {
                 startSecondMonitorInternal()
             } catch (failure: Throwable) {
-                noteDiagnostic("retomar monitor da faixa 2", failure)
+                noteDiagnostic(I18n.s(R.string.s060), failure)
                 notifyListeners(structural = true)
             }
         }
@@ -1164,7 +1164,7 @@ object AudioEngine {
         try {
             selectInternal(key)
         } catch (failure: Throwable) {
-            noteDiagnostic("escolher entrada USB", failure)
+            noteDiagnostic(I18n.s(R.string.s061), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1180,8 +1180,8 @@ object AudioEngine {
             ) {
                 // Mesmo aparelho nas duas faixas gravaria a
                 // mesma fonte duas vezes fingindo ser duas.
-                error = "Esse aparelho já está na faixa 2. " +
-                    "Escolha outro para a faixa 1 ou troque a faixa 2 antes."
+                error = I18n.s(R.string.s062) +
+                    I18n.s(R.string.s063)
                 refused = true
                 return@synchronized
             }
@@ -1213,7 +1213,7 @@ object AudioEngine {
         try {
             setSecondEnabledInternal(enabled)
         } catch (failure: Throwable) {
-            noteDiagnostic("ligar ou desligar faixa 2", failure)
+            noteDiagnostic(I18n.s(R.string.s064), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1221,7 +1221,7 @@ object AudioEngine {
     private fun setSecondEnabledInternal(enabled: Boolean) {
         synchronized(lock) {
             if (recording) {
-                secondError = "Pare a gravação antes de mudar a faixa 2."
+                secondError = I18n.s(R.string.s065)
                 notifyListeners(structural = true)
                 return
             }
@@ -1252,9 +1252,9 @@ object AudioEngine {
                     }
                 }
                 if (secondSelectedKey.isBlank()) {
-                    secondError = "Nenhum segundo aparelho disponível. " +
-                        "Ligue outro USB no hub ou use o microfone " +
-                        "interno numa das faixas."
+                    secondError = I18n.s(R.string.s066) +
+                        I18n.s(R.string.s067) +
+                        I18n.s(R.string.s068)
                 }
             }
             maybeStartDesiredMonitor()
@@ -1271,7 +1271,7 @@ object AudioEngine {
         try {
             selectSecondInternal(key)
         } catch (failure: Throwable) {
-            noteDiagnostic("escolher aparelho da faixa 2", failure)
+            noteDiagnostic(I18n.s(R.string.s069), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1283,8 +1283,8 @@ object AudioEngine {
         synchronized(lock) {
             if (recording) return
             if (key.isNotBlank() && key == selectedKey) {
-                secondError = "Esse aparelho já está na faixa 1. " +
-                    "Escolha outro para a faixa 2."
+                secondError = I18n.s(R.string.s070) +
+                    I18n.s(R.string.s071)
                 refused = true
                 return@synchronized
             }
@@ -1323,8 +1323,8 @@ object AudioEngine {
             val wanted = source.coerceIn(1, 3)
             synchronized(lock) {
                 if (wanted > 1 && !secondEnabled) {
-                    monitorError = "Ligue a faixa 2 antes de ouvir " +
-                        "a faixa 2 ou as duas no retorno."
+                    monitorError = I18n.s(R.string.s072) +
+                        I18n.s(R.string.s073)
                     notifyListeners(structural = true)
                     return
                 }
@@ -1339,7 +1339,7 @@ object AudioEngine {
             maybeStartDesiredMonitor()
             notifyListeners(structural = true)
         } catch (failure: Throwable) {
-            noteDiagnostic("escolher fonte do retorno", failure)
+            noteDiagnostic(I18n.s(R.string.s074), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1364,7 +1364,7 @@ object AudioEngine {
         try {
             setMonitorEnabledInternal(enabled)
         } catch (failure: Throwable) {
-            noteDiagnostic("ligar ou desligar retorno", failure)
+            noteDiagnostic(I18n.s(R.string.s075), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1398,7 +1398,7 @@ object AudioEngine {
         try {
             setMonitorVolumeInternal(percent)
         } catch (failure: Throwable) {
-            noteDiagnostic("ajustar volume do retorno", failure)
+            noteDiagnostic(I18n.s(R.string.s076), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1416,7 +1416,7 @@ object AudioEngine {
         try {
             selectOutputInternal(key)
         } catch (failure: Throwable) {
-            noteDiagnostic("escolher saída do retorno", failure)
+            noteDiagnostic(I18n.s(R.string.s077), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1466,8 +1466,8 @@ object AudioEngine {
                     (guideUri.isBlank() || guidePermissionLost)
                 ) {
                     if (guideError.isBlank()) {
-                        guideError = "Escolha um arquivo de áudio " +
-                            "para a faixa guia antes de ligar."
+                        guideError = I18n.s(R.string.s078) +
+                            I18n.s(R.string.s079)
                     }
                     notifyListeners(structural = true)
                     return
@@ -1485,7 +1485,7 @@ object AudioEngine {
             }
             notifyListeners(structural = true)
         } catch (failure: Throwable) {
-            noteDiagnostic("ligar ou desligar faixa guia", failure)
+            noteDiagnostic(I18n.s(R.string.s080), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1505,7 +1505,7 @@ object AudioEngine {
                 }
             }
         } catch (failure: Throwable) {
-            noteDiagnostic("ajustar volume da faixa guia", failure)
+            noteDiagnostic(I18n.s(R.string.s081), failure)
         }
     }
 
@@ -1524,7 +1524,7 @@ object AudioEngine {
             }
             notifyListeners(structural = true)
         } catch (failure: Throwable) {
-            noteDiagnostic("repetir faixa guia", failure)
+            noteDiagnostic(I18n.s(R.string.s082), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1538,7 +1538,7 @@ object AudioEngine {
             }
             notifyListeners(structural = true)
         } catch (failure: Throwable) {
-            noteDiagnostic("contagem da faixa guia", failure)
+            noteDiagnostic(I18n.s(R.string.s083), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1586,7 +1586,7 @@ object AudioEngine {
                 name = uri.lastPathSegment
                     ?.substringAfterLast('/')
                     ?.takeIf { it.isNotBlank() }
-                    ?: "Faixa guia"
+                    ?: I18n.s(R.string.s084)
             }
             var duration = 0L
             val retriever = MediaMetadataRetriever()
@@ -1607,7 +1607,7 @@ object AudioEngine {
                 try {
                     installGuideDocument(uri, name, duration, persistent)
                 } catch (failure: Throwable) {
-                    noteDiagnostic("instalar faixa guia escolhida", failure)
+                    noteDiagnostic(I18n.s(R.string.s085), failure)
                     notifyListeners(structural = true)
                 }
             }
@@ -1623,8 +1623,8 @@ object AudioEngine {
         val ctx = appContext ?: return
         if (synchronized(lock) { recording }) {
             synchronized(lock) {
-                guideError = "Pare a gravação antes de trocar " +
-                    "a faixa guia."
+                guideError = I18n.s(R.string.s086) +
+                    I18n.s(R.string.s087)
             }
             notifyListeners(structural = true)
             return
@@ -1675,8 +1675,8 @@ object AudioEngine {
                 val ctx = appContext ?: return@runOnMain
                 if (synchronized(lock) { recording }) {
                     synchronized(lock) {
-                        guideError = "Pare a gravação antes de " +
-                            "remover a faixa guia."
+                        guideError = I18n.s(R.string.s088) +
+                            I18n.s(R.string.s089)
                     }
                     notifyListeners(structural = true)
                     return@runOnMain
@@ -1718,7 +1718,7 @@ object AudioEngine {
                 notifyListeners(structural = true)
             }
         } catch (failure: Throwable) {
-            noteDiagnostic("remover faixa guia", failure)
+            noteDiagnostic(I18n.s(R.string.s090), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1751,7 +1751,7 @@ object AudioEngine {
                 }
             }
         } catch (failure: Throwable) {
-            noteDiagnostic("ouvir ou pausar faixa guia", failure)
+            noteDiagnostic(I18n.s(R.string.s091), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1860,10 +1860,10 @@ object AudioEngine {
                 synchronized(lock) {
                     guidePlaying = false
                     guidePaused = false
-                    guideError = "A faixa guia falhou ao tocar " +
-                        "(código $what, detalhe $extra). " +
-                        "Escolha o arquivo de novo se persistir. " +
-                        "A gravação não foi afetada."
+                    guideError = I18n.s(R.string.s092) +
+                        I18n.s(R.string.s093, what, extra) +
+                        I18n.s(R.string.s094) +
+                        I18n.s(R.string.s095)
                 }
                 notifyListeners(structural = true)
                 true
@@ -1878,12 +1878,12 @@ object AudioEngine {
             synchronized(lock) {
                 guidePlaying = false
                 guidePaused = false
-                guideError = "Não consegui abrir a faixa guia: " +
-                    (failure.message ?: "erro desconhecido") +
-                    ". Escolha o arquivo de novo. " +
-                    "A gravação não foi afetada."
+                guideError = I18n.s(R.string.s096) +
+                    (failure.message ?: I18n.s(R.string.s097)) +
+                    I18n.s(R.string.s098) +
+                    I18n.s(R.string.s095)
             }
-            Log.e("Sinal", "Falha ao abrir faixa guia", failure)
+            Log.e("Sinal", I18n.s(R.string.s099), failure)
             notifyListeners(structural = true)
         }
     }
@@ -1910,15 +1910,15 @@ object AudioEngine {
         if (chosen == null || info == null) {
             synchronized(lock) {
                 guideError = if (selectedOutputKey.isBlank()) {
-                    "Nenhuma saída audível para a faixa guia foi " +
-                        "encontrada. Ligue um fone ou escolha o " +
-                        "alto-falante na saída do retorno. " +
-                        "A gravação continua intacta."
+                    I18n.s(R.string.s100) +
+                        I18n.s(R.string.s101) +
+                        I18n.s(R.string.s102) +
+                        I18n.s(R.string.s103)
                 } else {
-                    "A saída escolhida no cartão Retorno não " +
-                        "está conectada para a faixa guia. " +
-                        "Escolha outra saída ou use Automático. " +
-                        "A gravação continua intacta."
+                    I18n.s(R.string.s104) +
+                        I18n.s(R.string.s105) +
+                        I18n.s(R.string.s106) +
+                        I18n.s(R.string.s103)
                 }
             }
             notifyListeners(structural = true)
@@ -1932,10 +1932,10 @@ object AudioEngine {
             }
             if (!accepted) {
                 synchronized(lock) {
-                    guideError = "O Android recusou fixar a " +
-                        "saída " + chosen.name + " para a faixa " +
-                        "guia. Confira a saída no cartão Retorno. " +
-                        "A gravação continua intacta."
+                    guideError = I18n.s(R.string.s107) +
+                        I18n.s(R.string.s108) + chosen.name + I18n.s(R.string.s109) +
+                        I18n.s(R.string.s110) +
+                        I18n.s(R.string.s103)
                 }
                 notifyListeners(structural = true)
                 return false
@@ -1972,8 +1972,8 @@ object AudioEngine {
         if (!ready) {
             synchronized(lock) {
                 if (guideError.isBlank()) {
-                    guideError = "Escolha um arquivo de áudio " +
-                        "para a faixa guia antes de ouvir."
+                    guideError = I18n.s(R.string.s078) +
+                        I18n.s(R.string.s111)
                 }
             }
             notifyListeners(structural = true)
@@ -2016,11 +2016,11 @@ object AudioEngine {
             synchronized(lock) {
                 guidePlaying = false
                 guidePaused = false
-                guideError = "A faixa guia não começou: " +
-                    (failure.message ?: "erro desconhecido") +
-                    ". A gravação não foi afetada."
+                guideError = I18n.s(R.string.s112) +
+                    (failure.message ?: I18n.s(R.string.s097)) +
+                    I18n.s(R.string.s113)
             }
-            Log.e("Sinal", "Falha ao tocar faixa guia", failure)
+            Log.e("Sinal", I18n.s(R.string.s114), failure)
             notifyListeners(structural = true)
             false
         }
@@ -2204,11 +2204,11 @@ object AudioEngine {
                                 guideOutputName
                             }
                             stopGuidePlayback(
-                                "O Android roteou a faixa guia " +
-                                    "para " + routedLabel +
-                                    " em vez de " + expected +
-                                    ". A guia parou e a gravação " +
-                                    "continua intacta.",
+                                I18n.s(R.string.s115) +
+                                    I18n.s(R.string.s116) + routedLabel +
+                                    I18n.s(R.string.s117) + expected +
+                                    I18n.s(R.string.s118) +
+                                    I18n.s(R.string.s119),
                             )
                             synchronized(lock) {
                                 guideTickerRunning = false
@@ -2222,7 +2222,7 @@ object AudioEngine {
                     notifyListeners(structural = false)
                 }
             } catch (failure: Throwable) {
-                noteDiagnostic("atualizar posição da faixa guia", failure)
+                noteDiagnostic(I18n.s(R.string.s120), failure)
             }
             if (keepGoing) {
                 mainHandler.postDelayed(this, 250L)
@@ -2288,11 +2288,11 @@ object AudioEngine {
             }
             if (chosen == null) {
                 monitorError = if (selectedOutputKey.isBlank()) {
-                    "Nenhuma saída audível para o retorno foi encontrada. " +
-                        "Ligue um fone ou escolha o alto-falante pelo nome."
+                    I18n.s(R.string.s121) +
+                        I18n.s(R.string.s122)
                 } else {
-                    "A saída escolhida para o retorno não está " +
-                        "conectada. Escolha outra ou use Automático."
+                    I18n.s(R.string.s123) +
+                        I18n.s(R.string.s124)
                 }
                 monitorEnabled = false
                 prefs().edit().putBoolean("retorno_ligado", false).apply()
@@ -2301,9 +2301,9 @@ object AudioEngine {
             }
             outputInfo = outputInfos[chosen.key]
             if (outputInfo == null) {
-                monitorError = "O Android não entregou a saída " +
-                    chosen.name + " para o retorno. " +
-                    "Escolha outra saída no cartão Retorno."
+                monitorError = I18n.s(R.string.s125) +
+                    chosen.name + I18n.s(R.string.s126) +
+                    I18n.s(R.string.s127)
                 monitorEnabled = false
                 prefs().edit().putBoolean("retorno_ligado", false).apply()
                 notifyListeners(structural = true)
@@ -2329,7 +2329,7 @@ object AudioEngine {
                 AudioFormat.ENCODING_PCM_16BIT,
             )
             if (minBuffer <= 0) {
-                throw IOException("buffer de saída recusado pelo Android")
+                throw IOException(I18n.s(R.string.s128))
             }
             val format = AudioFormat.Builder()
                 .setSampleRate(SAMPLE_RATE)
@@ -2353,7 +2353,7 @@ object AudioEngine {
             val track = builder.build()
             if (track.state != AudioTrack.STATE_INITIALIZED) {
                 track.release()
-                throw IOException("a saída não inicializou")
+                throw IOException(I18n.s(R.string.s129))
             }
             // setPreferredDevice é preferência, não garantia. O
             // roteamento real é conferido com getRoutedDevice
@@ -2361,7 +2361,7 @@ object AudioEngine {
             if (!track.setPreferredDevice(outputInfo)) {
                 track.release()
                 throw IOException(
-                    "o Android recusou fixar a saída " + outputLabel,
+                    I18n.s(R.string.s130) + outputLabel,
                 )
             }
             track.setVolume(1.0f)
@@ -2391,7 +2391,7 @@ object AudioEngine {
             track.play()
             if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
                 track.release()
-                throw IOException("a saída do retorno não começou a tocar")
+                throw IOException(I18n.s(R.string.s131))
             }
             val thread = Thread({
                 monitorWriterLoop(monitorId, track, queue, outputInfo, outputLabel, captureChannels)
@@ -2400,14 +2400,14 @@ object AudioEngine {
             thread.start()
             notifyListeners(structural = true)
         } catch (e: Throwable) {
-            noteDiagnostic("abrir retorno de áudio", e)
+            noteDiagnostic(I18n.s(R.string.s132), e)
             synchronized(lock) {
                 monitorActive = false
                 monitorTrack = null
                 monitorQueue = null
-                monitorError = "O retorno não abriu: " +
-                    (e.message ?: "erro desconhecido") +
-                    ". A gravação não foi afetada."
+                monitorError = I18n.s(R.string.s133) +
+                    (e.message ?: I18n.s(R.string.s097)) +
+                    I18n.s(R.string.s113)
                 monitorEnabled = false
                 prefs().edit().putBoolean("retorno_ligado", false).apply()
             }
@@ -2425,9 +2425,9 @@ object AudioEngine {
             val routedLabel = routed.productName?.toString()?.trim()
                 ?.takeIf { it.isNotBlank() } ?: outputTypeLabel(routed.type)
             stopMonitorTrack(
-                "O Android roteou o retorno para " + routedLabel +
-                    " em vez de " + expectedLabel +
-                    ". O retorno parou e a gravação continua intacta.",
+                I18n.s(R.string.s134) + routedLabel +
+                    I18n.s(R.string.s117) + expectedLabel +
+                    I18n.s(R.string.s135),
                 disable = true,
             )
             return
@@ -2508,7 +2508,7 @@ object AudioEngine {
                         AudioTrack.WRITE_NON_BLOCKING,
                     )
                     if (written < 0) {
-                        throw IOException("escrita na saída falhou com código $written")
+                        throw IOException(I18n.s(R.string.s136, written))
                     }
                     if (written > 0) {
                         synchronized(lock) {
@@ -2526,8 +2526,8 @@ object AudioEngine {
         } catch (e: Exception) {
             if (synchronized(lock) { monitorId == monitorSessionId && monitorActive }) {
                 stopMonitorTrack(
-                    "O retorno parou: " + (e.message ?: "erro na saída") +
-                        ". A gravação continua intacta.",
+                    I18n.s(R.string.s137) + (e.message ?: I18n.s(R.string.s138)) +
+                        I18n.s(R.string.s139),
                     disable = true,
                 )
             }
@@ -2660,10 +2660,10 @@ object AudioEngine {
             }
         } catch (failure: Throwable) {
             // Retorno nunca derruba a gravação.
-            noteDiagnostic("preparar bloco do retorno", failure)
+            noteDiagnostic(I18n.s(R.string.s140), failure)
             stopMonitorTrack(
-                "O retorno parou por uma falha interna. " +
-                    "A gravação continua intacta.",
+                I18n.s(R.string.s141) +
+                    I18n.s(R.string.s103),
                 disable = true,
             )
         }
@@ -2689,7 +2689,7 @@ object AudioEngine {
             val value = prefs().getFloat("calibracao_$key", -1f)
             if (value >= 0f) value.toDouble() else null
         } catch (failure: Throwable) {
-            noteDiagnostic("ler calibração guardada", failure)
+            noteDiagnostic(I18n.s(R.string.s142), failure)
             null
         }
     }
@@ -2706,11 +2706,11 @@ object AudioEngine {
                 startSecondMonitorInternal()
             }
         } catch (failure: Throwable) {
-            noteDiagnostic("iniciar monitor da entrada", failure)
+            noteDiagnostic(I18n.s(R.string.s143), failure)
             synchronized(lock) {
                 preparing = false
                 monitoring = false
-                error = "O monitor não abriu: " +
+                error = I18n.s(R.string.s144) +
                     (failure.message ?: failure.javaClass.simpleName) + "."
             }
             notifyListeners(structural = true)
@@ -2730,7 +2730,7 @@ object AudioEngine {
                 startSecondMonitorInternal()
             }
         } catch (failure: Throwable) {
-            noteDiagnostic("iniciar captura do retorno", failure)
+            noteDiagnostic(I18n.s(R.string.s145), failure)
             notifyListeners(structural = true)
         }
     }
@@ -2745,17 +2745,17 @@ object AudioEngine {
             val found = deviceInfos[selectedKey]
             if (selected == null || found == null) {
                 error = if (devices.none { it.isUsb }) {
-                    "Nenhuma entrada USB conectada. Ligue o cabo " +
-                        "que ela aparece e é selecionada sozinha, " +
-                        "ou escolha o microfone interno na lista."
+                    I18n.s(R.string.s146) +
+                        I18n.s(R.string.s147) +
+                        I18n.s(R.string.s148)
                 } else {
-                    "Escolha uma entrada da lista para a faixa 1."
+                    I18n.s(R.string.s149)
                 }
                 notifyListeners(structural = true)
                 return
             }
             if (!RustCore.available) {
-                error = "O núcleo Rust não carregou neste aparelho."
+                error = I18n.s(R.string.s150)
                 notifyListeners(structural = true)
                 return
             }
@@ -2792,7 +2792,7 @@ object AudioEngine {
             stopCapture()
             stopSecondCapture()
         } catch (failure: Throwable) {
-            noteDiagnostic("parar monitor da entrada", failure)
+            noteDiagnostic(I18n.s(R.string.s151), failure)
         }
     }
 
@@ -2832,8 +2832,8 @@ object AudioEngine {
             if (secondSelectedKey.isNotBlank() &&
                 secondSelectedKey == selectedKey
             ) {
-                secondError = "O mesmo aparelho está nas duas faixas. " +
-                    "Escolha outro aparelho para a faixa 2."
+                secondError = I18n.s(R.string.s152) +
+                    I18n.s(R.string.s153)
                 notifyListeners(structural = true)
                 return
             }
@@ -2842,14 +2842,14 @@ object AudioEngine {
             }
             val found = deviceInfos[secondSelectedKey]
             if (selected == null || found == null) {
-                secondError = "O aparelho da faixa 2 não está conectado. " +
-                    "Ligue outro USB no hub ou escolha o microfone " +
-                    "interno na lista da faixa 2."
+                secondError = I18n.s(R.string.s154) +
+                    I18n.s(R.string.s155) +
+                    I18n.s(R.string.s156)
                 notifyListeners(structural = true)
                 return
             }
             if (!RustCore.available) {
-                secondError = "O núcleo Rust não carregou neste aparelho."
+                secondError = I18n.s(R.string.s150)
                 notifyListeners(structural = true)
                 return
             }
@@ -2935,18 +2935,18 @@ object AudioEngine {
             val warnings = mutableListOf<String>()
             if (firstSilencedByAndroid && monitoring) {
                 warnings.add(
-                    "O Android avisou que silenciou a captura da " +
-                        "faixa 1. O arquivo dela pode sair em " +
-                        "silêncio enquanto isso durar.",
+                    I18n.s(R.string.s157) +
+                        I18n.s(R.string.s158) +
+                        I18n.s(R.string.s159),
                 )
             }
             if (secondEnabled && secondSilencedByAndroid &&
                 secondMonitoring
             ) {
                 warnings.add(
-                    "O Android avisou que silenciou a captura da " +
-                        "faixa 2. O arquivo dela pode sair em " +
-                        "silêncio enquanto isso durar.",
+                    I18n.s(R.string.s157) +
+                        I18n.s(R.string.s160) +
+                        I18n.s(R.string.s159),
                 )
             }
             if (warnings.isEmpty() && recording && recordingDual) {
@@ -2957,22 +2957,22 @@ object AudioEngine {
                         now - secondLastSignalAt < 1000L
                     ) {
                         warnings.add(
-                            "A faixa 1 está em silêncio absoluto há " +
-                                "alguns segundos enquanto a faixa 2 " +
-                                "tem sinal. Pode ser o aparelho sem " +
-                                "som ou o Android silenciando esta " +
-                                "captura. Confira o medidor da faixa 1.",
+                            I18n.s(R.string.s161) +
+                                I18n.s(R.string.s162) +
+                                I18n.s(R.string.s163) +
+                                I18n.s(R.string.s164) +
+                                I18n.s(R.string.s165),
                         )
                     }
                     if (now - secondLastSignalAt > 3000L &&
                         now - firstLastSignalAt < 1000L
                     ) {
                         warnings.add(
-                            "A faixa 2 está em silêncio absoluto há " +
-                                "alguns segundos enquanto a faixa 1 " +
-                                "tem sinal. Pode ser o aparelho sem " +
-                                "som ou o Android silenciando esta " +
-                                "captura. Confira o medidor da faixa 2.",
+                            I18n.s(R.string.s166) +
+                                I18n.s(R.string.s167) +
+                                I18n.s(R.string.s163) +
+                                I18n.s(R.string.s164) +
+                                I18n.s(R.string.s168),
                         )
                     }
                 }
@@ -3011,41 +3011,41 @@ object AudioEngine {
             val isAvailable = try {
                 available()
             } catch (failure: Throwable) {
-                noteDiagnostic("consultar efeito $label", failure)
+                noteDiagnostic(I18n.s(R.string.s169, label), failure)
                 false
             }
             if (!isAvailable) {
-                notes.add("$label indisponível")
+                notes.add(I18n.s(R.string.s170, label))
                 return
             }
             try {
                 val effect = create()
                 if (effect == null) {
-                    notes.add("$label indisponível")
+                    notes.add(I18n.s(R.string.s170, label))
                 } else {
                     val wasEnabled = effect.enabled
                     effect.enabled = false
                     created.add(effect)
                     notes.add(
                         if (wasEnabled) {
-                            "$label desligado"
+                            I18n.s(R.string.s171, label)
                         } else {
-                            "$label já estava desligado"
+                            I18n.s(R.string.s172, label)
                         },
                     )
                 }
             } catch (failure: Throwable) {
-                notes.add("$label não respondeu")
-                noteDiagnostic("desligar efeito $label", failure)
+                notes.add(I18n.s(R.string.s173, label))
+                noteDiagnostic(I18n.s(R.string.s174, label), failure)
             }
         }
-        handle("Ganho automático", { AutomaticGainControl.isAvailable() }) {
+        handle(I18n.s(R.string.s175), { AutomaticGainControl.isAvailable() }) {
             AutomaticGainControl.create(session)
         }
-        handle("Supressão de ruído", { NoiseSuppressor.isAvailable() }) {
+        handle(I18n.s(R.string.s176), { NoiseSuppressor.isAvailable() }) {
             NoiseSuppressor.create(session)
         }
-        handle("Cancelamento de eco", { AcousticEchoCanceler.isAvailable() }) {
+        handle(I18n.s(R.string.s177), { AcousticEchoCanceler.isAvailable() }) {
             AcousticEchoCanceler.create(session)
         }
         return created to notes.joinToString(" · ")
@@ -3074,7 +3074,7 @@ object AudioEngine {
             if (minBuffer <= 0) {
                 failSession(
                     id,
-                    "O Android recusou PCM de 16 bits em 44,1 kHz nesta entrada.",
+                    I18n.s(R.string.s178),
                 )
                 return
             }
@@ -3099,11 +3099,11 @@ object AudioEngine {
                 .setBufferSizeInBytes(bufferSize)
                 .build()
             if (record.state != AudioRecord.STATE_INITIALIZED) {
-                failSession(id, "A entrada USB não inicializou para captura.")
+                failSession(id, I18n.s(R.string.s179))
                 return
             }
             if (!record.setPreferredDevice(info)) {
-                failSession(id, "O Android recusou fixar a entrada USB escolhida.")
+                failSession(id, I18n.s(R.string.s180))
                 return
             }
             val (createdEffects, effectsText) = disableEffects(record.audioSessionId)
@@ -3115,9 +3115,9 @@ object AudioEngine {
                 channels = chosenChannels
                 actualSampleRate = record.sampleRate
                 sourceLabel = if (unprocessed) {
-                    "Fonte crua UNPROCESSED"
+                    I18n.s(R.string.s181)
                 } else {
-                    "Fonte VOICE_RECOGNITION, sem ganho nem supressão"
+                    I18n.s(R.string.s182)
                 }
                 effectsLabel = effectsText
             }
@@ -3128,8 +3128,8 @@ object AudioEngine {
                         if (id == sessionId && routed != null &&
                             routed.id != input.deviceId && routedVerified
                         ) {
-                            error = "O Android trocou a entrada durante a captura. " +
-                                "A captura parou para não gravar o microfone errado."
+                            error = I18n.s(R.string.s183) +
+                                I18n.s(R.string.s184)
                         }
                     }
                     if (routed != null && routed.id != input.deviceId &&
@@ -3137,8 +3137,8 @@ object AudioEngine {
                     ) {
                         if (snapshot().recording) {
                             stopRecording(
-                                "O Android trocou a entrada durante a gravação. " +
-                                    "O arquivo foi fechado até onde deu.",
+                                I18n.s(R.string.s185) +
+                                    I18n.s(R.string.s186),
                             )
                         }
                         stopCapture()
@@ -3149,7 +3149,7 @@ object AudioEngine {
             )
             record.startRecording()
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                failSession(id, "A captura não começou nesta entrada USB.")
+                failSession(id, I18n.s(R.string.s187))
                 return
             }
 
@@ -3165,18 +3165,18 @@ object AudioEngine {
             if (routed == null) {
                 failSession(
                     id,
-                    "O Android não confirmou qual entrada entrou. " +
-                        "Nada foi gravado.",
+                    I18n.s(R.string.s188) +
+                        I18n.s(R.string.s189),
                 )
                 return
             }
             if (routed.id != input.deviceId) {
                 val routedLabel = routed.productName?.toString()?.trim()
-                    ?.takeIf { it.isNotBlank() } ?: "outra entrada"
+                    ?.takeIf { it.isNotBlank() } ?: I18n.s(R.string.s190)
                 failSession(
                     id,
-                    "O Android roteou para $routedLabel em vez de " +
-                        "${input.name}. A captura parou e nada foi gravado.",
+                    I18n.s(R.string.s191, routedLabel) +
+                        I18n.s(R.string.s192, input.name),
                 )
                 return
             }
@@ -3207,8 +3207,8 @@ object AudioEngine {
                     if (!synchronized(lock) { stopRequested }) {
                         failSession(
                             id,
-                            "A leitura da entrada da faixa 1 falhou " +
-                                "com código $read.",
+                            I18n.s(R.string.s193) +
+                                I18n.s(R.string.s194, read),
                         )
                     }
                     break
@@ -3259,12 +3259,12 @@ object AudioEngine {
                     ) {
                         val label = routedNow.productName?.toString()
                             ?.trim()?.takeIf { it.isNotBlank() }
-                            ?: "outra entrada"
+                            ?: I18n.s(R.string.s190)
                         failSession(
                             id,
-                            "O Android trocou a faixa 1 para $label " +
-                                "em vez de ${input.name}. A sessão " +
-                                "parou para não gravar o aparelho errado.",
+                            I18n.s(R.string.s195, label) +
+                                I18n.s(R.string.s196, input.name) +
+                                I18n.s(R.string.s197),
                         )
                         break
                     }
@@ -3287,13 +3287,13 @@ object AudioEngine {
                         .putBoolean("retorno_ligado", false).apply()
                 }
             }
-            failSession(id, "Permissão de microfone negada para a captura.")
+            failSession(id, I18n.s(R.string.s198))
         } catch (e: Throwable) {
-            noteDiagnostic("capturar entrada USB", e)
+            noteDiagnostic(I18n.s(R.string.s199), e)
             if (!synchronized(lock) { stopRequested }) {
                 failSession(
                     id,
-                    "A captura parou: " + (e.message ?: "erro desconhecido") + ".",
+                    I18n.s(R.string.s200) + (e.message ?: I18n.s(R.string.s097)) + ".",
                 )
             }
         } finally {
@@ -3392,8 +3392,8 @@ object AudioEngine {
             if (minBuffer <= 0) {
                 failSecondSession(
                     id,
-                    "O Android recusou PCM de 16 bits em 44,1 kHz " +
-                        "no aparelho da faixa 2.",
+                    I18n.s(R.string.s201) +
+                        I18n.s(R.string.s202),
                 )
                 return
             }
@@ -3420,14 +3420,14 @@ object AudioEngine {
             if (record.state != AudioRecord.STATE_INITIALIZED) {
                 failSecondSession(
                     id,
-                    "O aparelho da faixa 2 não inicializou para captura.",
+                    I18n.s(R.string.s203),
                 )
                 return
             }
             if (!record.setPreferredDevice(info)) {
                 failSecondSession(
                     id,
-                    "O Android recusou fixar o aparelho da faixa 2.",
+                    I18n.s(R.string.s204),
                 )
                 return
             }
@@ -3441,9 +3441,9 @@ object AudioEngine {
                 secondChannels = chosenChannels
                 secondActualSampleRate = record.sampleRate
                 secondSourceLabel = if (unprocessed) {
-                    "Fonte crua UNPROCESSED"
+                    I18n.s(R.string.s181)
                 } else {
-                    "Fonte VOICE_RECOGNITION, sem ganho nem supressão"
+                    I18n.s(R.string.s182)
                 }
                 secondEffectsLabel = effectsText
             }
@@ -3455,9 +3455,9 @@ object AudioEngine {
                     ) {
                         failSecondSession(
                             id,
-                            "O Android trocou o aparelho da faixa 2 " +
-                                "durante a captura. A sessão parou " +
-                                "para não gravar o aparelho errado.",
+                            I18n.s(R.string.s205) +
+                                I18n.s(R.string.s206) +
+                                I18n.s(R.string.s207),
                         )
                         stopSecondCapture()
                     }
@@ -3468,7 +3468,7 @@ object AudioEngine {
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 failSecondSession(
                     id,
-                    "A captura da faixa 2 não começou neste aparelho.",
+                    I18n.s(R.string.s208),
                 )
                 return
             }
@@ -3484,19 +3484,19 @@ object AudioEngine {
             if (routed == null) {
                 failSecondSession(
                     id,
-                    "O Android não confirmou qual aparelho entrou " +
-                        "na faixa 2. Nada foi gravado dela.",
+                    I18n.s(R.string.s209) +
+                        I18n.s(R.string.s210),
                 )
                 return
             }
             if (routed.id != input.deviceId) {
                 val routedLabel = routed.productName?.toString()?.trim()
-                    ?.takeIf { it.isNotBlank() } ?: "outro aparelho"
+                    ?.takeIf { it.isNotBlank() } ?: I18n.s(R.string.s211)
                 failSecondSession(
                     id,
-                    "O Android roteou a faixa 2 para $routedLabel " +
-                        "em vez de ${input.name}. A captura dela " +
-                        "parou e nada foi gravado da faixa 2.",
+                    I18n.s(R.string.s212, routedLabel) +
+                        I18n.s(R.string.s213, input.name) +
+                        I18n.s(R.string.s214),
                 )
                 return
             }
@@ -3530,8 +3530,8 @@ object AudioEngine {
                     if (!synchronized(lock) { secondStopRequested }) {
                         failSecondSession(
                             id,
-                            "A leitura do aparelho da faixa 2 falhou " +
-                                "com código $read.",
+                            I18n.s(R.string.s215) +
+                                I18n.s(R.string.s194, read),
                         )
                     }
                     break
@@ -3575,12 +3575,12 @@ object AudioEngine {
                     ) {
                         val label = routedNow.productName?.toString()
                             ?.trim()?.takeIf { it.isNotBlank() }
-                            ?: "outro aparelho"
+                            ?: I18n.s(R.string.s211)
                         failSecondSession(
                             id,
-                            "O Android trocou a faixa 2 para $label " +
-                                "em vez de ${input.name}. A sessão " +
-                                "parou para não gravar o aparelho errado.",
+                            I18n.s(R.string.s216, label) +
+                                I18n.s(R.string.s196, input.name) +
+                                I18n.s(R.string.s197),
                         )
                         break
                     }
@@ -3601,15 +3601,15 @@ object AudioEngine {
             }
             failSecondSession(
                 id,
-                "Permissão de microfone negada para a faixa 2.",
+                I18n.s(R.string.s217),
             )
         } catch (e: Throwable) {
-            noteDiagnostic("capturar faixa 2", e)
+            noteDiagnostic(I18n.s(R.string.s218), e)
             if (!synchronized(lock) { secondStopRequested }) {
                 failSecondSession(
                     id,
-                    "A captura da faixa 2 parou: " +
-                        (e.message ?: "erro desconhecido") + ".",
+                    I18n.s(R.string.s219) +
+                        (e.message ?: I18n.s(R.string.s097)) + ".",
                 )
             }
         } finally {
@@ -3691,10 +3691,10 @@ object AudioEngine {
                     }
                 }
             } catch (e: Throwable) {
-                noteDiagnostic("escrever WAV da faixa $track", e)
+                noteDiagnostic(I18n.s(R.string.s220, track), e)
                 synchronized(lock) {
-                    error = "Falha ao escrever o WAV da faixa $track: " +
-                        (e.message ?: "erro de armazenamento") + "."
+                    error = I18n.s(R.string.s221, track) +
+                        (e.message ?: I18n.s(R.string.s222)) + "."
                 }
                 stopRecording(error)
             }
@@ -3703,7 +3703,7 @@ object AudioEngine {
             appContext?.let {
                 RecordingTrace.mark(
                     it,
-                    "primeiro bloco escrito no arquivo da faixa $track",
+                    I18n.s(R.string.s223, track),
                 )
             }
         }
@@ -3717,12 +3717,12 @@ object AudioEngine {
         synchronized(lock) {
             if (recording) return true
             if (!monitoring || !routedVerified) {
-                error = "Espere a entrada da faixa 1 ser confirmada " +
-                    "antes de gravar."
+                error = I18n.s(R.string.s224) +
+                    I18n.s(R.string.s225)
                 notifyListeners(structural = true)
                 RecordingTrace.markFailed(
                     ctx,
-                    "motor recusou começar sem entrada confirmada",
+                    I18n.s(R.string.s226),
                     error,
                 )
                 return false
@@ -3732,21 +3732,21 @@ object AudioEngine {
             ) {
                 // Faixa 2 ligada sem confirmação nunca vira
                 // gravação de uma faixa só em silêncio.
-                error = "Espere o aparelho da faixa 2 ser confirmado " +
-                    "antes de gravar as duas faixas, ou desligue " +
-                    "a faixa 2 para gravar só a faixa 1."
+                error = I18n.s(R.string.s227) +
+                    I18n.s(R.string.s228) +
+                    I18n.s(R.string.s229)
                 secondError = error
                 notifyListeners(structural = true)
                 RecordingTrace.markFailed(
                     ctx,
-                    "motor recusou começar sem faixa 2 confirmada",
+                    I18n.s(R.string.s230),
                     error,
                 )
                 return false
             }
             if (secondEnabled && selectedKey == secondSelectedKey) {
-                error = "O mesmo aparelho está nas duas faixas. " +
-                    "Escolha aparelhos diferentes antes de gravar."
+                error = I18n.s(R.string.s152) +
+                    I18n.s(R.string.s231)
                 notifyListeners(structural = true)
                 return false
             }
@@ -3771,7 +3771,7 @@ object AudioEngine {
                     listOf(RustCore.sessionFileName(stamp, suffix, 0))
                 }
                 if (names.any { it == null }) {
-                    throw IOException("nome da sessão recusado pelo núcleo")
+                    throw IOException(I18n.s(R.string.s232))
                 }
                 targets = names.map { File(dir, it!!) }
                 val collision = targets.any {
@@ -3793,7 +3793,7 @@ object AudioEngine {
                         SAMPLE_RATE,
                         0L,
                     ) ?: throw IOException(
-                        "cabeçalho WAV recusado pelo núcleo",
+                        I18n.s(R.string.s233),
                     )
                     stream.write(header)
                     var dataBytes = 0L
@@ -3840,9 +3840,9 @@ object AudioEngine {
             RecordingTrace.mark(
                 ctx,
                 if (dual) {
-                    "arquivos das duas faixas criados"
+                    I18n.s(R.string.s234)
                 } else {
-                    "arquivo de gravação criado"
+                    I18n.s(R.string.s235)
                 },
             )
             synchronized(writerLock) {
@@ -3869,29 +3869,29 @@ object AudioEngine {
                 secondError = ""
                 message = when {
                     direct && dual ->
-                        "Gravando duas faixas separadas direto, sem " +
-                            "serviço em primeiro plano. Mantenha o " +
-                            "Sinal aberto e a tela acesa."
-                    direct -> "Gravando direto, sem serviço em primeiro " +
-                        "plano. Mantenha o Sinal aberto e a tela acesa."
+                        I18n.s(R.string.s236) +
+                            I18n.s(R.string.s237) +
+                            I18n.s(R.string.s238)
+                    direct -> I18n.s(R.string.s239) +
+                        I18n.s(R.string.s240)
                     dual && compensationMs != 0L ->
-                        "Gravando duas faixas separadas da mesma " +
-                            "sessão, com compensação de " +
-                            "$compensationMs ms nas duas."
+                        I18n.s(R.string.s241) +
+                            I18n.s(R.string.s242) +
+                            I18n.s(R.string.s243, compensationMs)
                     dual ->
-                        "Gravando duas faixas separadas da mesma " +
-                            "sessão, sem compensação de atraso."
+                        I18n.s(R.string.s241) +
+                            I18n.s(R.string.s244)
                     compensationMs != 0L ->
-                        "Gravando com compensação de $compensationMs ms."
-                    else -> "Gravando sem compensação de atraso."
+                        I18n.s(R.string.s245, compensationMs)
+                    else -> I18n.s(R.string.s246)
                 }
             }
             RecordingTrace.mark(
                 ctx,
                 if (direct) {
-                    "motor de gravação começou direto, sem serviço"
+                    I18n.s(R.string.s247)
                 } else {
-                    "motor de gravação começou pelo serviço"
+                    I18n.s(R.string.s248)
                 },
             )
             notifyListeners(structural = true)
@@ -3916,11 +3916,11 @@ object AudioEngine {
                     }
                 }
             }
-            RecordingTrace.markFailed(ctx, "começar arquivo de gravação", e)
-            noteDiagnostic("começar arquivo de gravação", e)
+            RecordingTrace.markFailed(ctx, I18n.s(R.string.s249), e)
+            noteDiagnostic(I18n.s(R.string.s249), e)
             synchronized(lock) {
-                error = "Não consegui começar o arquivo: " +
-                    (e.message ?: "erro desconhecido") + "."
+                error = I18n.s(R.string.s250) +
+                    (e.message ?: I18n.s(R.string.s097)) + "."
             }
             notifyListeners(structural = true)
             false
@@ -3935,7 +3935,7 @@ object AudioEngine {
         // Parar a gravação para a guia junto, inclusive pela
         // notificação, que passa por este mesmo caminho.
         stopGuideForRecording()
-        appContext?.let { RecordingTrace.mark(it, "parada solicitada") }
+        appContext?.let { RecordingTrace.mark(it, I18n.s(R.string.s251)) }
         synchronized(lock) {
             recording = false
             directRecording = false
@@ -3946,7 +3946,7 @@ object AudioEngine {
             }
             if (reason.isNotBlank()) error = reason
         }
-        appContext?.let { RecordingTrace.mark(it, "motor de gravação parou") }
+        appContext?.let { RecordingTrace.mark(it, I18n.s(R.string.s252)) }
         synchronized(writerLock) {
             val currents = listOfNotNull(
                 writer?.let { 1 to it },
@@ -3959,7 +3959,7 @@ object AudioEngine {
                 appContext?.let {
                     RecordingTrace.markClean(
                         it,
-                        "parou sem arquivo aberto, fechamento limpo",
+                        I18n.s(R.string.s253),
                     )
                 }
                 return null
@@ -3981,7 +3981,7 @@ object AudioEngine {
                         SAMPLE_RATE,
                         current.dataBytes,
                     ) ?: throw IOException(
-                        "cabeçalho final recusado pelo núcleo",
+                        I18n.s(R.string.s254),
                     )
                     RandomAccessFile(current.partial, "rw").use { raf ->
                         raf.setLength(44L + current.dataBytes)
@@ -3990,14 +3990,14 @@ object AudioEngine {
                     }
                     if (!current.partial.renameTo(current.target)) {
                         throw IOException(
-                            "não consegui fechar o nome do arquivo",
+                            I18n.s(R.string.s255),
                         )
                     }
                     saved.add(track to current.target)
                 } catch (e: Throwable) {
                     if (failure == null) failure = e
                     noteDiagnostic(
-                        "fechar arquivo da faixa $track",
+                        I18n.s(R.string.s256, track),
                         e,
                     )
                 }
@@ -4015,11 +4015,11 @@ object AudioEngine {
                 }
                 when {
                     failure != null -> {
-                        error = "Uma gravação ficou em arquivo " +
-                            "temporário para recuperação: " +
-                            (failure.message ?: "erro ao fechar") + "." +
+                        error = I18n.s(R.string.s257) +
+                            I18n.s(R.string.s258) +
+                            (failure.message ?: I18n.s(R.string.s259)) + "." +
                             if (saved.isNotEmpty()) {
-                                " Salvo: " + saved.joinToString(", ") {
+                                I18n.s(R.string.s260) + saved.joinToString(", ") {
                                     it.second.name
                                 } + "."
                             } else {
@@ -4028,41 +4028,41 @@ object AudioEngine {
                     }
                     saved.isEmpty() -> {
                         if (error.isBlank()) {
-                            error = "A gravação ficou vazia e foi descartada."
+                            error = I18n.s(R.string.s261)
                         }
                     }
                     emptyTracks.isNotEmpty() && reason.isBlank() -> {
-                        error = "A faixa " +
+                        error = I18n.s(R.string.s262) +
                             emptyTracks.joinToString(", ") +
-                            " ficou vazia e foi descartada. Salvo: " +
+                            I18n.s(R.string.s263) +
                             saved.joinToString(", ") { it.second.name } +
                             "."
                     }
                     reason.isBlank() -> {
                         message = if (saved.size > 1) {
-                            "Sessão salva em duas faixas separadas: " +
+                            I18n.s(R.string.s264) +
                                 saved.joinToString(", ") {
                                     it.second.name
                                 } + "."
                         } else {
-                            "Gravação salva: ${saved.first().second.name}."
+                            I18n.s(R.string.s265, saved.first().second.name)
                         }
                     }
                 }
             }
             if (failure != null) {
                 appContext?.let {
-                    RecordingTrace.mark(it, "fechamento do arquivo falhou")
+                    RecordingTrace.mark(it, I18n.s(R.string.s266))
                 }
             } else {
                 appContext?.let {
                     RecordingTrace.markClean(
                         it,
                         if (saved.size > 1) {
-                            "arquivos das duas faixas fechados, " +
-                                "fechamento limpo"
+                            I18n.s(R.string.s267) +
+                                I18n.s(R.string.s268)
                         } else {
-                            "arquivo fechado e salvo, fechamento limpo"
+                            I18n.s(R.string.s269)
                         },
                     )
                 }
@@ -4076,7 +4076,7 @@ object AudioEngine {
         try {
             startCalibrationInternal()
         } catch (failure: Throwable) {
-            noteDiagnostic("iniciar calibração", failure)
+            noteDiagnostic(I18n.s(R.string.s270), failure)
             notifyListeners(structural = true)
         }
     }
@@ -4085,12 +4085,12 @@ object AudioEngine {
         synchronized(lock) {
             if (!monitoring || !routedVerified) {
                 calibrationMessage =
-                    "Conecte e confirme a entrada USB antes de calibrar."
+                    I18n.s(R.string.s271)
                 notifyListeners(structural = true)
                 return
             }
             if (recording) {
-                calibrationMessage = "Pare a gravação antes de calibrar."
+                calibrationMessage = I18n.s(R.string.s272)
                 notifyListeners(structural = true)
                 return
             }
@@ -4098,7 +4098,7 @@ object AudioEngine {
             calibrationSamples = mutableListOf()
             calibrationEndsAt = SystemClock.elapsedRealtime() + 3000L
             lastCalibrationSampleAt = 0L
-            calibrationMessage = "Medindo a estimativa do pipeline por 3 segundos."
+            calibrationMessage = I18n.s(R.string.s273)
         }
         notifyListeners(structural = true)
     }
@@ -4142,16 +4142,16 @@ object AudioEngine {
         synchronized(lock) {
             if (median == null) {
                 calibrationMessage =
-                    "O Android não entregou carimbo de tempo útil nesta " +
-                        "entrada. Use o ajuste manual."
+                    I18n.s(R.string.s274) +
+                        I18n.s(R.string.s275)
             } else {
                 prefs().edit()
                     .putFloat("calibracao_$selectedKey", median.toFloat())
                     .apply()
                 calibrationMessage = String.format(
                     Locale("pt", "BR"),
-                    "Estimativa do pipeline: %.0f ms, mediana de %d leituras. " +
-                        "Não inclui atraso que o Android não conhece.",
+                    I18n.s(R.string.s276) +
+                        I18n.s(R.string.s277),
                     median,
                     samples.size,
                 )
@@ -4164,7 +4164,7 @@ object AudioEngine {
         try {
             clearMessageInternal()
         } catch (failure: Throwable) {
-            noteDiagnostic("limpar aviso", failure)
+            noteDiagnostic(I18n.s(R.string.s278), failure)
             notifyListeners(structural = true)
         }
     }

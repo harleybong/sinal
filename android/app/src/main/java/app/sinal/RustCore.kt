@@ -19,18 +19,18 @@ object RustCore {
         System.loadLibrary("sinal")
         true
     } catch (error: Throwable) {
-        loadError = "Etapa carregar núcleo Rust: " +
+        loadError = I18n.s(R.string.s716) +
             error.javaClass.simpleName + ": " +
-            (error.message ?: "sem mensagem")
+            (error.message ?: I18n.s(R.string.s002))
         false
     }
         private set
 
     private fun noteNativeFailure(stage: String, error: Throwable) {
         available = false
-        loadError = "Etapa " + stage + ": " +
+        loadError = I18n.s(R.string.s001) + stage + ": " +
             error.javaClass.simpleName + ": " +
-            (error.message ?: "sem mensagem")
+            (error.message ?: I18n.s(R.string.s002))
     }
 
     @JvmStatic
@@ -90,12 +90,12 @@ object RustCore {
     ): ByteArray?
 
     fun version(): String {
-        if (!available) return "indisponível"
+        if (!available) return I18n.s(R.string.s717)
         return try {
             nativeVersion() ?: "?"
         } catch (error: Throwable) {
-            noteNativeFailure("ler versão do núcleo Rust", error)
-            "indisponível"
+            noteNativeFailure(I18n.s(R.string.s718), error)
+            I18n.s(R.string.s717)
         }
     }
 
@@ -104,7 +104,7 @@ object RustCore {
         return try {
             nativeWavHeader(channels, sampleRate, dataBytes)
         } catch (error: Throwable) {
-            noteNativeFailure("montar cabeçalho WAV no núcleo Rust", error)
+            noteNativeFailure(I18n.s(R.string.s719), error)
             null
         }
     }
@@ -123,7 +123,7 @@ object RustCore {
             try {
                 nativeAnalyze(pcm, length)
             } catch (error: Throwable) {
-                noteNativeFailure("medir nível no núcleo Rust", error)
+                noteNativeFailure(I18n.s(R.string.s720), error)
                 null
             }
         }
@@ -141,7 +141,7 @@ object RustCore {
             try {
                 nativeCompensation(delayMs, sampleRate)
             } catch (error: Throwable) {
-                noteNativeFailure("calcular compensação no núcleo Rust", error)
+                noteNativeFailure(I18n.s(R.string.s721), error)
                 null
             }
         }
@@ -159,7 +159,7 @@ object RustCore {
             nativeApplyGain(pcm, length, volumePercent * 10)
                 ?: pcm.copyOf(length)
         } catch (error: Throwable) {
-            noteNativeFailure("aplicar ganho do retorno no núcleo Rust", error)
+            noteNativeFailure(I18n.s(R.string.s722), error)
             pcm.copyOf(length)
         }
     }
@@ -170,7 +170,7 @@ object RustCore {
             val value = nativeMedianLatency(samples.toDoubleArray())
             if (value >= 0.0) value else null
         } catch (error: Throwable) {
-            noteNativeFailure("calcular mediana no núcleo Rust", error)
+            noteNativeFailure(I18n.s(R.string.s723), error)
             null
         }
     }
@@ -180,7 +180,7 @@ object RustCore {
         return try {
             nativeCompareVersions(current, latest) < 0
         } catch (error: Throwable) {
-            noteNativeFailure("comparar versões no núcleo Rust", error)
+            noteNativeFailure(I18n.s(R.string.s724), error)
             false
         }
     }
@@ -190,7 +190,7 @@ object RustCore {
         return try {
             nativeValidRecordingName(name)
         } catch (error: Throwable) {
-            noteNativeFailure("validar nome no núcleo Rust", error)
+            noteNativeFailure(I18n.s(R.string.s725), error)
             false
         }
     }
@@ -206,7 +206,7 @@ object RustCore {
             try {
                 return nativeSessionFileName(stamp, collisionSuffix, track)
             } catch (error: Throwable) {
-                noteNativeFailure("montar nome da sessão no núcleo Rust", error)
+                noteNativeFailure(I18n.s(R.string.s726), error)
             }
         }
         if (!stamp.matches(Regex("\\d{8}-\\d{6}")) ||
@@ -224,7 +224,7 @@ object RustCore {
             try {
                 return nativeRecordingTrack(name)
             } catch (error: Throwable) {
-                noteNativeFailure("ler faixa do nome no núcleo Rust", error)
+                noteNativeFailure(I18n.s(R.string.s727), error)
             }
         }
         val lower = name.lowercase()
@@ -241,7 +241,7 @@ object RustCore {
             try {
                 nativeSessionKey(name)?.let { return it }
             } catch (error: Throwable) {
-                noteNativeFailure("agrupar sessão no núcleo Rust", error)
+                noteNativeFailure(I18n.s(R.string.s728), error)
             }
         }
         val base = name.removeSuffix(".wav").removeSuffix(".WAV")
@@ -278,7 +278,7 @@ object RustCore {
                 volumePercent * 10,
             ) ?: ByteArray(0)
         } catch (error: Throwable) {
-            noteNativeFailure("misturar retorno no núcleo Rust", error)
+            noteNativeFailure(I18n.s(R.string.s729), error)
             ByteArray(0)
         }
     }

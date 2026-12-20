@@ -47,7 +47,7 @@ object RecordingTrace {
                     val context = synchronized(lock) { appContext }
                     if (context != null) recordCrash(context, error)
                 } catch (failure: Throwable) {
-                    Log.e("Sinal", "Falha ao registrar crash", failure)
+                    Log.e("Sinal", I18n.s(R.string.s704), failure)
                 } finally {
                     if (previous != null) {
                         previous.uncaughtException(thread, error)
@@ -63,11 +63,11 @@ object RecordingTrace {
     fun begin(ctx: Context) {
         write(
             ctx,
-            "clique em Gravar",
+            I18n.s(R.string.s705),
             active = true,
             error = "",
             ack = false,
-            history = "clique em Gravar",
+            history = I18n.s(R.string.s705),
         )
     }
 
@@ -123,14 +123,14 @@ object RecordingTrace {
 
     private fun recordCrash(ctx: Context, error: Throwable) {
         val current = snapshot(ctx)
-        val stage = current.stage.ifBlank { "sem etapa de gravação registrada" }
+        val stage = current.stage.ifBlank { I18n.s(R.string.s706) }
         write(
             ctx,
             stage,
             active = current.active,
             error = describe(error),
             ack = false,
-            history = appendHistory(current.history, "crash não tratado"),
+            history = appendHistory(current.history, I18n.s(R.string.s707)),
         )
     }
 
@@ -146,7 +146,7 @@ object RecordingTrace {
                 history = prefs.getString("historico", "") ?: "",
             )
         } catch (failure: Throwable) {
-            Log.e("Sinal", "Falha ao ler trilha de gravação", failure)
+            Log.e("Sinal", I18n.s(R.string.s708), failure)
             Snapshot("", false, "", true, 0L)
         }
     }
@@ -166,22 +166,22 @@ object RecordingTrace {
         val lines = mutableListOf<String>()
         if (snap.active) {
             lines.add(
-                "A última gravação não terminou com fechamento limpo. " +
-                    "Última etapa registrada: " + snap.stage + ".",
+                I18n.s(R.string.s709) +
+                    I18n.s(R.string.s710) + snap.stage + ".",
             )
         } else {
             lines.add(
-                "O app fechou por uma falha não tratada. " +
-                    "Última etapa registrada: " + snap.stage + ".",
+                I18n.s(R.string.s711) +
+                    I18n.s(R.string.s710) + snap.stage + ".",
             )
         }
         if (snap.history.isNotBlank()) {
-            lines.add("Etapas registradas: " + snap.history + ".")
+            lines.add(I18n.s(R.string.s712) + snap.history + ".")
         }
         if (snap.error.isNotBlank()) lines.add(snap.error)
         lines.add(
-            "Se havia arquivo temporário com áudio, ele foi " +
-                "recuperado para a biblioteca quando deu.",
+            I18n.s(R.string.s713) +
+                I18n.s(R.string.s714),
         )
         return lines.joinToString("\n")
     }
@@ -200,7 +200,7 @@ object RecordingTrace {
 
     private fun describe(error: Throwable): String =
         error.javaClass.simpleName + ": " +
-            (error.message?.takeIf { it.isNotBlank() } ?: "sem mensagem")
+            (error.message?.takeIf { it.isNotBlank() } ?: I18n.s(R.string.s002))
 
     private fun appendHistory(history: String, stage: String): String {
         val parts = history.split(" > ").filter { it.isNotBlank() }
@@ -228,7 +228,7 @@ object RecordingTrace {
                     .commit()
             }
         } catch (failure: Throwable) {
-            Log.e("Sinal", "Falha ao gravar trilha de gravação", failure)
+            Log.e("Sinal", I18n.s(R.string.s715), failure)
         }
     }
 }

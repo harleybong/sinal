@@ -22,25 +22,25 @@ class SinalFileProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     private fun fileFor(uri: Uri): File {
-        val ctx = context ?: throw FileNotFoundException("sem contexto")
+        val ctx = context ?: throw FileNotFoundException(I18n.s(R.string.s730))
         val segments = uri.pathSegments
-        if (segments.size != 2) throw FileNotFoundException("caminho recusado")
+        if (segments.size != 2) throw FileNotFoundException(I18n.s(R.string.s731))
         val area = segments[0]
         val name = segments[1]
         if (name.contains("/") || name.contains("..")) {
-            throw FileNotFoundException("caminho recusado")
+            throw FileNotFoundException(I18n.s(R.string.s731))
         }
         val file = when (area) {
             "update" -> File(File(ctx.cacheDir, "update"), name)
             "recordings" -> File(RecordingStore.directory(ctx), name)
-            else -> throw FileNotFoundException("área recusada")
+            else -> throw FileNotFoundException(I18n.s(R.string.s732))
         }
         if (!file.isFile) throw FileNotFoundException(name)
         return file
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        if (mode != "r") throw FileNotFoundException("só leitura")
+        if (mode != "r") throw FileNotFoundException(I18n.s(R.string.s733))
         return ParcelFileDescriptor.open(
             fileFor(uri),
             ParcelFileDescriptor.MODE_READ_ONLY,

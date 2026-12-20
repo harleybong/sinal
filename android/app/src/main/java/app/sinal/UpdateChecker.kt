@@ -57,15 +57,15 @@ object UpdateChecker {
             )
             if (c.responseCode != 200) {
                 return CheckResult.Failed(
-                    "O GitHub respondeu " + c.responseCode +
-                        " ao procurar atualização.",
+                    I18n.s(R.string.s734) + c.responseCode +
+                        I18n.s(R.string.s735),
                 )
             }
             val body = c.inputStream.bufferedReader().use { it.readText() }
             val root = JSONObject(body)
             val tag = root.optString("tag_name").takeIf { it.isNotBlank() }
                 ?: return CheckResult.Failed(
-                    "A última release veio sem nome de versão.",
+                    I18n.s(R.string.s736),
                 )
             val version = tag.trimStart('v', 'V')
             val wanted = "sinal-" + version + ".apk"
@@ -103,8 +103,8 @@ object UpdateChecker {
             )
         } catch (e: Throwable) {
             CheckResult.Failed(
-                "Não consegui falar com o GitHub: " +
-                    (e.message ?: "falha de rede") + ".",
+                I18n.s(R.string.s737) +
+                    (e.message ?: I18n.s(R.string.s738)) + ".",
             )
         } finally {
             connection?.disconnect()
@@ -126,7 +126,7 @@ object UpdateChecker {
     ): File {
         val url = release.apkUrl
             ?: throw IOException(
-                "A versão nova não trouxe o APK exato para baixar.",
+                I18n.s(R.string.s739),
             )
         val name = release.apkName ?: ("sinal-" + release.version + ".apk")
         val dir = File(ctx.cacheDir, "update").apply { mkdirs() }
@@ -144,8 +144,8 @@ object UpdateChecker {
             )
             if (c.responseCode !in 200..299) {
                 throw IOException(
-                    "O GitHub respondeu " + c.responseCode +
-                        " ao baixar a atualização.",
+                    I18n.s(R.string.s734) + c.responseCode +
+                        I18n.s(R.string.s740),
                 )
             }
             val total = if (release.apkSize > 0) {
@@ -178,11 +178,11 @@ object UpdateChecker {
                     }
                 }
             }
-            if (copied <= 0L) throw IOException("O download veio vazio.")
+            if (copied <= 0L) throw IOException(I18n.s(R.string.s741))
             if (release.apkSize > 0 && copied != release.apkSize) {
                 throw IOException(
-                    "O download parou no meio: " + copied + " de " +
-                        release.apkSize + " bytes.",
+                    I18n.s(R.string.s742) + copied + I18n.s(R.string.s376) +
+                        release.apkSize + I18n.s(R.string.s743),
                 )
             }
             val expected = release.apkSha256
@@ -192,16 +192,16 @@ object UpdateChecker {
                 }
                 if (!actual.equals(expected, ignoreCase = true)) {
                     throw IOException(
-                        "O hash do download não bate com o da release. " +
-                            "Nada foi instalado.",
+                        I18n.s(R.string.s744) +
+                            I18n.s(R.string.s745),
                     )
                 }
             }
             if (out.exists() && !out.delete()) {
-                throw IOException("Não consegui substituir o download antigo.")
+                throw IOException(I18n.s(R.string.s746))
             }
             if (!partial.renameTo(out)) {
-                throw IOException("Não consegui concluir o download.")
+                throw IOException(I18n.s(R.string.s747))
             }
             return out
         } catch (e: IOException) {
@@ -209,7 +209,7 @@ object UpdateChecker {
             throw e
         } catch (e: Throwable) {
             partial.delete()
-            throw IOException(e.message ?: "Falha de rede ao baixar.", e)
+            throw IOException(e.message ?: I18n.s(R.string.s748), e)
         } finally {
             c.disconnect()
         }

@@ -22,9 +22,9 @@ object RecordingStore {
         private set
 
     private fun noteError(stage: String, error: Throwable) {
-        lastError = "Etapa " + stage + ": " +
+        lastError = I18n.s(R.string.s001) + stage + ": " +
             error.javaClass.simpleName + ": " +
-            (error.message ?: "sem mensagem")
+            (error.message ?: I18n.s(R.string.s002))
     }
 
     data class Recording(
@@ -46,7 +46,7 @@ object RecordingStore {
         val external = try {
             ctx.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
         } catch (error: Throwable) {
-            noteError("abrir pasta externa de gravações", error)
+            noteError(I18n.s(R.string.s701), error)
             null
         }
         val base = if (external != null) {
@@ -57,7 +57,7 @@ object RecordingStore {
         try {
             if (!base.exists()) base.mkdirs()
         } catch (error: Throwable) {
-            noteError("criar pasta de gravações", error)
+            noteError(I18n.s(R.string.s702), error)
         }
         return base
     }
@@ -72,7 +72,7 @@ object RecordingStore {
                 .mapNotNull { parse(it) }
                 .sortedByDescending { it.modifiedAt }
         } catch (error: Throwable) {
-            noteError("listar gravações", error)
+            noteError(I18n.s(R.string.s703), error)
             emptyList()
         }
     }
@@ -124,7 +124,7 @@ object RecordingStore {
         return try {
             recoverPartialsInternal(ctx)
         } catch (error: Throwable) {
-            noteError("recuperar gravações interrompidas", error)
+            noteError(I18n.s(R.string.s282), error)
             0
         }
     }
