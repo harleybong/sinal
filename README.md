@@ -1,7 +1,7 @@
 # Sinal
 
-Gravador seco por USB para Android, em português, com interface
-em Kotlin e núcleo em Rust.
+Gravador seco por USB para Android, em português, inglês e
+espanhol, com interface em Kotlin e núcleo em Rust.
 
 O Sinal nasceu de um problema simples: ligar um pedal ou
 microfone USB direto numa caixa de som soa limpo, mas gravar no
@@ -11,9 +11,15 @@ escolhe a entrada USB pelo nome e grava o sinal como ele chega,
 em WAV PCM de 16 bits a 44,1 kHz, sem ganho automático, sem
 supressão de ruído e sem normalização escondida.
 
-Versão atual: 0.2.0.
+Versão atual: 0.2.1.
 
 ## O que ele faz
+
+- Interface em português, inglês e espanhol, seguindo o idioma
+  do sistema por padrão, com escolha manual nos Ajustes entre
+  Sistema, Português, English e Español. Trocar o idioma com
+  gravação, retorno ou guia em andamento não interrompe a
+  sessão: o idioma novo vale ao reabrir o app.
 
 - Detecta as entradas USB de áudio pelo nome que o Android
   enxerga, inclusive duas ligadas por hub. Abrir o app com o
