@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="gravador"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/riva_shortcut_rec"
+        android:shortcutLongLabel="@string/riva_search_hint">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.sinal"
+            android:targetClass="app.sinal.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="microfone"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/riva_shortcut_mic"
+        android:shortcutLongLabel="@string/riva_search_hint">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.sinal"
+            android:targetClass="app.sinal.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="usb"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/riva_shortcut_usb"
+        android:shortcutLongLabel="@string/riva_search_hint">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.sinal"
+            android:targetClass="app.sinal.MainActivity" />
+    </shortcut>
+</shortcuts>

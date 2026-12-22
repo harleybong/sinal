@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="update" path="update/" />
-    <external-files-path name="recordings" path="Music/Sinal/" />
+    <external-files-path name="recordings" path="Music/Riva/" />
+    <external-files-path name="recordings_old" path="Music/Sinal/" />
     <files-path name="recordings_internal" path="recordings/" />
 </paths>
