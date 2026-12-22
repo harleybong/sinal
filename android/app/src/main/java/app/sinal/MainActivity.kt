@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -46,20 +47,20 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Sinal, gravador seco por USB.
+ * Riva, gravador seco por USB.
  *
- * A tela segue a prévia aprovada: cartão preto e vermelho com
- * entrada USB pelo nome, medidor de nível em dB, botão grande
- * de gravar e cartões de última gravação e atraso. Em janela
- * larga, a partir de 600dp, vira interface de tablet com trilho
- * lateral e duas colunas. No celular a navegação é barra
- * flutuante, com respiro no fim da rolagem.
+ * A tela segue a prévia v4 aprovada como especificação
+ * idêntica: fundo limpo, respiro, vermelho do gravar,
+ * tipografia grande, cartões leves, medidor simples com pico
+ * e RMS, onda real rolando e botão circular de gravar. Guia
+ * e retorno em aba própria. Em janela larga, a partir de
+ * 600dp, trilho lateral e duas colunas. No celular a barra
+ * inferior é inteligente: parado mostra gravar, biblioteca
+ * e ajustes, gravando vira controle da gravação.
  *
- * Temas claro, escuro e preto OLED nos Ajustes, padrão escuro
- * para bater com a prévia. Voltar navega dentro do app e só
- * fecha no fim da pilha. Sem barra preta no topo nos temas
- * claro e escuro, e no OLED as barras ficam pretas puras com
- * ícones e textos secundários em cinza claro legível.
+ * Temas claro, escuro e preto OLED nos Ajustes, padrão
+ * escuro como na prévia. Voltar navega dentro do app e só
+ * fecha no fim da pilha. Sem barra preta no topo.
  */
 class MainActivity : Activity(), AudioEngine.Listener {
 
@@ -77,56 +78,76 @@ class MainActivity : Activity(), AudioEngine.Listener {
         val navInactive: Int,
         val navBg: Int,
         val inputBg: Int,
+        val accent: Int,
+        val accentSoft: Int,
+        val track: Int,
+        val good: Int,
+        val wave: Int,
         val lightBars: Boolean,
     )
 
     private var themeMode = ThemeMode.ESCURO
-    private val red = Color.parseColor("#E63946")
-    private val redDark = Color.parseColor("#C81E2B")
-    private val redSoft = Color.parseColor("#FF8A94")
+    private val red get() = palette.accent
+    private val redDark get() = palette.accent
+    private val redSoft get() = palette.accent
 
     private val palette: Palette
         get() = when (themeMode) {
             ThemeMode.CLARO -> Palette(
-                bgTop = Color.parseColor("#FFF1F1"),
-                bgMid = Color.parseColor("#FFF7F7"),
-                bgBottom = Color.parseColor("#F7E8E9"),
-                card = Color.argb(235, 255, 255, 255),
-                cardStroke = Color.argb(38, 120, 30, 40),
-                text = Color.parseColor("#211114"),
-                subText = Color.parseColor("#4A3438"),
-                muted = Color.parseColor("#75565C"),
-                navInactive = Color.parseColor("#5E4348"),
-                navBg = Color.argb(242, 255, 250, 250),
-                inputBg = Color.argb(18, 160, 30, 45),
+                bgTop = Color.parseColor("#F6F6F4"),
+                bgMid = Color.parseColor("#F6F6F4"),
+                bgBottom = Color.parseColor("#F6F6F4"),
+                card = Color.WHITE,
+                cardStroke = Color.parseColor("#E7E7E2"),
+                text = Color.parseColor("#1C1D1F"),
+                subText = Color.parseColor("#74767A"),
+                muted = Color.parseColor("#74767A"),
+                navInactive = Color.parseColor("#74767A"),
+                navBg = Color.WHITE,
+                inputBg = Color.parseColor("#ECECEA"),
+                accent = Color.parseColor("#D93A3E"),
+                accentSoft = Color.parseColor("#FDECEC"),
+                track = Color.parseColor("#ECECEA"),
+                good = Color.parseColor("#2E9E6B"),
+                wave = Color.parseColor("#C9C9C4"),
                 lightBars = true,
             )
             ThemeMode.ESCURO -> Palette(
-                bgTop = Color.parseColor("#2A1214"),
-                bgMid = Color.parseColor("#171114"),
-                bgBottom = Color.parseColor("#0D0A0C"),
-                card = Color.argb(20, 255, 245, 245),
-                cardStroke = Color.argb(36, 255, 245, 245),
-                text = Color.parseColor("#FFF5F5"),
-                subText = Color.parseColor("#D8C9CC"),
-                muted = Color.parseColor("#B8A9AE"),
-                navInactive = Color.parseColor("#CFC4C8"),
-                navBg = Color.argb(235, 20, 12, 14),
-                inputBg = Color.argb(15, 255, 245, 245),
+                bgTop = Color.parseColor("#17181A"),
+                bgMid = Color.parseColor("#17181A"),
+                bgBottom = Color.parseColor("#17181A"),
+                card = Color.parseColor("#202124"),
+                cardStroke = Color.parseColor("#2E2F33"),
+                text = Color.parseColor("#F2F2F0"),
+                subText = Color.parseColor("#A3A5AA"),
+                muted = Color.parseColor("#A3A5AA"),
+                navInactive = Color.parseColor("#A3A5AA"),
+                navBg = Color.parseColor("#202124"),
+                inputBg = Color.parseColor("#2C2D30"),
+                accent = Color.parseColor("#F0565A"),
+                accentSoft = Color.parseColor("#3A2224"),
+                track = Color.parseColor("#2C2D30"),
+                good = Color.parseColor("#4CC38A"),
+                wave = Color.parseColor("#4A4B4F"),
                 lightBars = false,
             )
             ThemeMode.OLED -> Palette(
                 bgTop = Color.BLACK,
                 bgMid = Color.BLACK,
                 bgBottom = Color.BLACK,
-                card = Color.BLACK,
-                cardStroke = Color.argb(92, 255, 255, 255),
-                text = Color.WHITE,
-                subText = Color.parseColor("#E8DEE1"),
-                muted = Color.parseColor("#CFC4C8"),
-                navInactive = Color.parseColor("#D8C9CC"),
-                navBg = Color.BLACK,
-                inputBg = Color.BLACK,
+                card = Color.parseColor("#0A0A0A"),
+                cardStroke = Color.parseColor("#262626"),
+                text = Color.parseColor("#F5F5F5"),
+                subText = Color.parseColor("#B8B8B8"),
+                muted = Color.parseColor("#B8B8B8"),
+                navInactive = Color.parseColor("#B8B8B8"),
+                navBg = Color.parseColor("#0A0A0A"),
+                inputBg = Color.parseColor("#1E1E1E"),
+                accent = Color.parseColor("#FF5A5E"),
+                accentSoft = Color.parseColor("#2A1113"),
+                track = Color.parseColor("#1E1E1E"),
+                good = Color.parseColor("#4CC38A"),
+                wave = Color.parseColor("#3D3D3D"),
                 lightBars = false,
             )
         }
@@ -166,11 +187,25 @@ class MainActivity : Activity(), AudioEngine.Listener {
     private var timerText: TextView? = null
     private var sizeText: TextView? = null
     private var statusPill: TextView? = null
+    private var waveView1: WaveView? = null
+    private var waveView2: WaveView? = null
+    private var smartTimerText: TextView? = null
+    private var animateTab = false
+    private val libraryWaves = mutableMapOf<String, WaveView>()
+    private val deleteArmed = mutableSetOf<String>()
 
     private var scrollView: ScrollView? = null
     private val scrollPositions = mutableMapOf<String, Int>()
     private var floatingNav: View? = null
     private var railPadding: ((Int, Int, Int) -> Unit)? = null
+
+    private var micSnapshot = ""
+    private var micTestDirection: Int? = null
+    private var micTestStatus = ""
+    private var micTestActive = ""
+    private var micPendingDirection: Int? = null
+    private var micLevelText: TextView? = null
+    private var micActiveText: TextView? = null
 
     private var updateRelease: UpdateChecker.Release? = null
     private var updateStatus = ""
@@ -204,17 +239,17 @@ class MainActivity : Activity(), AudioEngine.Listener {
             compensationEnabled = prefs.getBoolean("compensacao_ligada", true)
             manualAdjustmentMs = prefs.getInt("ajuste_manual_ms", 0)
             if (savedInstanceState != null) {
-                tab = when (savedInstanceState.getInt("aba_indice", 0)) {
-                    1 -> I18n.s(R.string.s322)
-                    2 -> I18n.s(R.string.s323)
-                    else -> I18n.s(R.string.s279)
+                tab = savedInstanceState.getString("aba", "rec")
+                    ?: "rec"
+                if (tab !in listOf("rec", "guide", "lib", "set")) {
+                    tab = "rec"
                 }
                 calibrationOpen =
                     savedInstanceState.getBoolean("calibracao_aberta", false)
                 playerPath = savedInstanceState.getString("reproduzindo", "") ?: ""
             }
         }
-        if (tab.isBlank()) tab = I18n.s(R.string.s279)
+        if (tab.isBlank()) tab = "rec"
         // Primeira tela antes de qualquer trabalho arriscado. Áudio,
         // arquivos e rede só entram depois do primeiro quadro, cada
         // etapa com erro próprio visível na tela.
@@ -228,7 +263,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
         val line = I18n.s(R.string.s001) + stage + ": " + error.javaClass.simpleName +
             ": " + detail
         if (!startupIssues.contains(line)) startupIssues.add(line)
-        Log.e("Sinal", line, error)
+        Log.e("Riva", line, error)
     }
 
     private fun runBootStage(stage: String, block: () -> Unit) {
@@ -285,7 +320,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                         Toast.LENGTH_LONG,
                     ).show()
                 }
-                if (tab == I18n.s(R.string.s279) && hasRecordPermission()) {
+                if (tab == "rec" && hasRecordPermission()) {
                     runBootStage(I18n.s(R.string.s143)) {
                         AudioEngine.startMonitor()
                     }
@@ -324,7 +359,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 }
             }
         }
-        if (tab == I18n.s(R.string.s279) && hasRecordPermission()) {
+        if (tab == "rec" && hasRecordPermission()) {
             runBootStage(I18n.s(R.string.s143)) {
                 AudioEngine.startMonitor()
             }
@@ -344,6 +379,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
     }
 
     override fun onPause() {
+        stopMicTest(renderAfter = false)
         super.onPause()
         scrollView?.let { scrollPositions[tab] = it.scrollY }
         // Prévia da guia pausa ao sair do app. Guia tocando
@@ -361,6 +397,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
     }
 
     override fun onDestroy() {
+        stopMicTest(renderAfter = false)
         activityDestroyed = true
         runBootStage(I18n.s(R.string.s295)) {
             AudioEngine.removeListener(this)
@@ -376,14 +413,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt(
-            "aba_indice",
-            when (tab) {
-                I18n.s(R.string.s322) -> 1
-                I18n.s(R.string.s323) -> 2
-                else -> 0
-            },
-        )
+        outState.putString("aba", tab)
         outState.putBoolean("calibracao_aberta", calibrationOpen)
         outState.putString("reproduzindo", playerPath)
     }
@@ -437,12 +467,14 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 render()
             }
             tabHistory.isNotEmpty() -> {
+                animateTab = true
                 tab = tabHistory.removeAt(tabHistory.lastIndex)
                 afterTabChange()
                 render()
             }
-            tab != I18n.s(R.string.s279) -> {
-                tab = I18n.s(R.string.s279)
+            tab != "rec" -> {
+                animateTab = true
+                tab = "rec"
                 afterTabChange()
                 render()
             }
@@ -457,13 +489,15 @@ class MainActivity : Activity(), AudioEngine.Listener {
         if (next == tab) return
         scrollView?.let { scrollPositions[tab] = it.scrollY }
         tabHistory.add(tab)
+        animateTab = true
         tab = next
         afterTabChange()
         render()
     }
 
     private fun afterTabChange() {
-        if (tab == I18n.s(R.string.s279)) {
+        stopMicTest(renderAfter = false)
+        if (tab == "rec" || tab == "guide") {
             if (hasRecordPermission()) runBootStage(I18n.s(R.string.s143)) { AudioEngine.startMonitor() }
         } else if (!engineState.recording && !engineState.calibrating) {
             AudioEngine.stopMonitor()
@@ -489,7 +523,16 @@ class MainActivity : Activity(), AudioEngine.Listener {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == reqAudioPerms) {
-            if (hasRecordPermission() && tab == I18n.s(R.string.s279)) {
+            val pendingMic = micPendingDirection
+            micPendingDirection = null
+            if (pendingMic != null && tab == "set") {
+                if (hasRecordPermission()) {
+                    startMicTest(pendingMic)
+                } else {
+                    micTestStatus = I18n.s(R.string.micdiag_permission_needed)
+                }
+            }
+            if (hasRecordPermission() && tab == "rec") {
                 runBootStage(I18n.s(R.string.s143)) { AudioEngine.startMonitor() }
             }
             if (AudioEngine.state().monitorEnabled) {
@@ -579,20 +622,16 @@ class MainActivity : Activity(), AudioEngine.Listener {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = if (themeMode == ThemeMode.OLED) {
-            rounded(Color.BLACK, 24, Color.argb(115, 230, 57, 70))
-        } else {
-            rounded(palette.card, 24, palette.cardStroke)
-        }
-        setPadding(dp(18), dp(18), dp(18), dp(18))
+        background = rounded(palette.card, 18, palette.cardStroke)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { setMargins(0, dp(8), 0, dp(8)) }
+        ).apply { setMargins(0, 0, 0, dp(14)) }
     }
 
     private fun kicker(value: String): TextView =
-        text(value, 11f, if (themeMode == ThemeMode.CLARO) redDark else redSoft, true, 0.16f)
+        text(value, 15f, palette.text, true)
 
     private fun bigButton(
         label: String,
@@ -601,7 +640,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
         action: () -> Unit,
     ): TextView = text(
         label,
-        16f,
+        14.5f,
         when {
             primary -> Color.WHITE
             themeMode == ThemeMode.CLARO -> redDark
@@ -611,11 +650,11 @@ class MainActivity : Activity(), AudioEngine.Listener {
     ).apply {
         gravity = Gravity.CENTER
         background = if (primary) {
-            rounded(red, 18)
+            rounded(red, 13)
         } else {
             rounded(
-                palette.inputBg,
-                18,
+                palette.track,
+                13,
                 if (themeMode == ThemeMode.OLED) {
                     Color.argb(92, 255, 255, 255)
                 } else {
@@ -623,7 +662,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 },
             )
         }
-        setPadding(dp(16), dp(15), dp(16), dp(15))
+        setPadding(dp(18), dp(12), dp(18), dp(12))
         isEnabled = enabled
         alpha = if (enabled) 1f else 0.45f
         contentDescription = label
@@ -733,7 +772,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
             try {
                 drawInternal(canvas)
             } catch (error: Throwable) {
-                Log.e("Sinal", I18n.s(R.string.s309), error)
+                Log.e("Riva", I18n.s(R.string.s309), error)
             }
         }
 
@@ -839,7 +878,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
     private fun renderFallback(error: Throwable) {
         try {
             val lines = mutableListOf<String>()
-            lines.add("Sinal")
+            lines.add("Riva")
             lines.add("")
             lines.add(I18n.s(R.string.s311))
             lines.add(I18n.s(R.string.s312))
@@ -868,7 +907,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
             prepareWindow()
             applySystemBars()
         } catch (fallbackError: Throwable) {
-            Log.e("Sinal", I18n.s(R.string.s316), fallbackError)
+            Log.e("Riva", I18n.s(R.string.s316), fallbackError)
             val message = TextView(this).apply {
                 text = I18n.s(R.string.s317) +
                     error.javaClass.simpleName + ": " +
@@ -938,6 +977,10 @@ class MainActivity : Activity(), AudioEngine.Listener {
         returnStatusText = null
         guideStatusText = null
         guidePositionText = null
+        waveView1 = null
+        waveView2 = null
+        smartTimerText = null
+        libraryWaves.clear()
 
         val frame = FrameLayout(this).apply { background = StageBackground() }
         val column = LinearLayout(this).apply {
@@ -947,9 +990,9 @@ class MainActivity : Activity(), AudioEngine.Listener {
             // cerca de 84dp de altura mais 14dp de margem, com
             // folga para o fim da rolagem passar inteiro dela.
             if (wide()) {
-                setPadding(dp(28), dp(20), dp(28), dp(28))
+                setPadding(dp(22), dp(24), dp(22), dp(28))
             } else {
-                setPadding(dp(20), dp(14), dp(20), dp(148))
+                setPadding(dp(18), dp(24), dp(18), dp(122))
             }
         }
         val scroll = ScrollView(this).apply {
@@ -970,7 +1013,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
             row.addView(
                 sideRail(),
                 LinearLayout.LayoutParams(
-                    dp(116),
+                    dp(200),
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 ),
             )
@@ -1024,17 +1067,17 @@ class MainActivity : Activity(), AudioEngine.Listener {
             }
             if (wide()) {
                 column.setPadding(
-                    dp(28),
-                    top + dp(20),
-                    right + dp(28),
+                    dp(22),
+                    top + dp(24),
+                    right + dp(22),
                     bottom + dp(28),
                 )
             } else {
                 column.setPadding(
-                    left + dp(20),
-                    top + dp(14),
-                    right + dp(20),
-                    bottom + dp(148),
+                    left + dp(18),
+                    top + dp(24),
+                    right + dp(18),
+                    bottom + dp(122),
                 )
                 floatingNav?.let { nav ->
                     val params = nav.layoutParams as FrameLayout.LayoutParams
@@ -1050,11 +1093,24 @@ class MainActivity : Activity(), AudioEngine.Listener {
         startupIssueCard()?.let { column.addView(it) }
         updateBanner()?.let { column.addView(it) }
         when (tab) {
-            I18n.s(R.string.s322) -> libraryTab(column)
-            I18n.s(R.string.s323) -> settingsTab(column)
+            "guide" -> guideTab(column)
+            "lib" -> libraryTab(column)
+            "set" -> settingsTab(column)
             else -> recordTab(column)
         }
         setContentView(frame)
+        if (animateTab) {
+            animateTab = false
+            column.alpha = 0f
+            column.translationY = dp(4).toFloat()
+            column.animate().alpha(1f).translationY(0f)
+                .setDuration(250L).start()
+            floatingNav?.let { nav ->
+                nav.translationY = dp(8).toFloat()
+                nav.animate().translationY(0f)
+                    .setDuration(250L).start()
+            }
+        }
         prepareWindow()
         applySystemBars()
         val restore = scrollPositions[tab] ?: 0
@@ -1080,40 +1136,73 @@ class MainActivity : Activity(), AudioEngine.Listener {
         else -> I18n.s(R.string.s332)
     }
 
+    private fun tabLabel(key: String): String = when (key) {
+        "guide" -> I18n.s(R.string.riva_guide_tab)
+        "lib" -> I18n.s(R.string.s322)
+        "set" -> I18n.s(R.string.s323)
+        else -> I18n.s(R.string.s279)
+    }
+
+    private fun logoView(size: Float): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(text("Riva", size, palette.text, bold = true))
+            addView(text(".", size, red, bold = true))
+        }
+
     private fun topBar(): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(10))
+            gravity = Gravity.TOP
+            setPadding(dp(4), 0, dp(4), dp(10))
         }
-        row.addView(
-            text("Sinal", if (wide()) 32f else 25f, palette.text, bold = true),
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        if (!wide()) {
+            titles.addView(logoView(27f))
+        }
+        titles.addView(
+            text(tabLabel(tab), 24f, palette.text, bold = true),
+        )
+        titles.addView(
+            text(
+                I18n.s(R.string.riva_subtitle),
+                13.5f,
+                palette.muted,
+            ).apply { setPadding(0, dp(3), 0, 0) },
         )
         row.addView(
-            text(".", if (wide()) 32f else 25f, red, bold = true),
+            titles,
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            ),
         )
-        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val pillLabel = when {
+            engineState.recording -> I18n.s(R.string.riva_recording)
+            engineState.selected != null -> engineState.selected!!.name
+            else -> I18n.s(R.string.riva_no_usb_pill)
+        }
         val pill = text(
-            statusLabel(),
-            11f,
-            if (engineState.recording) Color.WHITE else palette.subText,
+            "●  " + pillLabel,
+            12f,
+            when {
+                engineState.recording -> Color.WHITE
+                engineState.selected != null -> palette.good
+                else -> palette.muted
+            },
             bold = true,
         ).apply {
             background = rounded(
-                when {
-                    engineState.recording -> red
-                    themeMode == ThemeMode.OLED -> Color.BLACK
-                    else -> palette.inputBg
-                },
+                if (engineState.recording) red else palette.track,
                 999,
-                if (engineState.routedVerified || engineState.recording) {
-                    Color.argb(153, 230, 57, 70)
-                } else {
-                    palette.cardStroke
-                },
             )
-            setPadding(dp(11), dp(7), dp(11), dp(7))
+            setPadding(dp(11), dp(6), dp(11), dp(6))
             maxLines = 1
+            maxWidth = dp(170)
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         statusPill = pill
         row.addView(pill)
@@ -1137,14 +1226,14 @@ class MainActivity : Activity(), AudioEngine.Listener {
         }
 
         override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-            setMeasuredDimension(dp(24), dp(24))
+            setMeasuredDimension(dp(20), dp(20))
         }
 
         override fun onDraw(canvas: Canvas) {
             try {
                 onDrawInternal(canvas)
             } catch (error: Throwable) {
-                Log.e("Sinal", I18n.s(R.string.s333), error)
+                Log.e("Riva", I18n.s(R.string.s333), error)
             }
         }
 
@@ -1166,7 +1255,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 canvas.drawCircle(x * unit, y * unit, radius * unit, fill)
             }
             when (name) {
-                I18n.s(R.string.s279) -> {
+                "rec" -> {
                     roundRect(9f, 3f, 15f, 14f, 3f)
                     canvas.drawArc(
                         RectF(5.5f * unit, 8f * unit, 18.5f * unit, 18f * unit),
@@ -1176,142 +1265,270 @@ class MainActivity : Activity(), AudioEngine.Listener {
                         stroke,
                     )
                     line(12f, 18f, 12f, 21f)
-                    line(8.5f, 21f, 15.5f, 21f)
                 }
-                I18n.s(R.string.s322) -> {
+                "guide" -> {
+                    val path = android.graphics.Path().apply {
+                        moveTo(4f * unit, 10f * unit)
+                        lineTo(8f * unit, 10f * unit)
+                        lineTo(13f * unit, 6f * unit)
+                        lineTo(13f * unit, 18f * unit)
+                        lineTo(8f * unit, 14f * unit)
+                        lineTo(4f * unit, 14f * unit)
+                        close()
+                    }
+                    canvas.drawPath(path, stroke)
+                    canvas.drawArc(
+                        RectF(14f * unit, 8f * unit, 20f * unit, 16f * unit),
+                        -60f,
+                        120f,
+                        false,
+                        stroke,
+                    )
+                    canvas.drawArc(
+                        RectF(15f * unit, 5f * unit, 22f * unit, 19f * unit),
+                        -60f,
+                        120f,
+                        false,
+                        stroke,
+                    )
+                }
+                "lib" -> {
                     roundRect(5f, 3f, 19f, 21f, 2f)
                     line(9f, 3f, 9f, 21f)
-                    line(12.5f, 8f, 16f, 8f)
-                    line(12.5f, 12f, 16f, 12f)
                 }
                 else -> {
-                    line(4f, 7f, 20f, 7f)
-                    line(4f, 12f, 20f, 12f)
-                    line(4f, 17f, 20f, 17f)
-                    dot(15f, 7f, 2.2f)
-                    dot(9f, 12f, 2.2f)
-                    dot(16f, 17f, 2.2f)
+                    line(5f, 7f, 14f, 7f)
+                    line(18f, 7f, 19f, 7f)
+                    line(5f, 12f, 8f, 12f)
+                    line(12f, 12f, 19f, 12f)
+                    line(5f, 17f, 16f, 17f)
+                    canvas.drawCircle(16f * unit, 7f * unit, 2f * unit, stroke)
+                    canvas.drawCircle(10f * unit, 12f * unit, 2f * unit, stroke)
+                    canvas.drawCircle(18f * unit, 17f * unit, 2f * unit, stroke)
                 }
             }
         }
     }
 
+    /**
+     * Barra inferior inteligente. Parado: gravar, biblioteca
+     * e ajustes, com guia e retorno aparecendo quando a tela
+     * atual é a deles. Gravando: a barra vira o controle da
+     * gravação, parar, tempo, guia e retorno.
+     */
     private fun bottomNav(): View {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = rounded(
-                palette.navBg,
-                32,
-                if (themeMode == ThemeMode.OLED) {
-                    Color.argb(128, 230, 57, 70)
-                } else {
-                    Color.argb(90, 230, 57, 70)
-                },
-            )
-            elevation = if (themeMode == ThemeMode.OLED) 0f else dp(14).toFloat()
+            background = rounded(palette.navBg, 20, palette.cardStroke)
+            elevation = dp(10).toFloat()
             clipToOutline = true
-            setPadding(dp(8), dp(7), dp(8), dp(7))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
         }
-        for (name in listOf(I18n.s(R.string.s279), I18n.s(R.string.s322), I18n.s(R.string.s323))) {
-            val active = tab == name
-            val foreground = if (active) Color.WHITE else palette.navInactive
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+        if (engineState.recording) {
+            val stop = text(
+                "■  " + I18n.s(R.string.riva_stop),
+                13f,
+                Color.WHITE,
+                bold = true,
+            ).apply {
                 gravity = Gravity.CENTER
-                background = if (active) rounded(red, 999) else null
-                setPadding(dp(4), dp(6), dp(4), dp(6))
-                contentDescription = name
-                isSelected = active
-                setOnClickListener { safeAction(I18n.s(R.string.s334)) { goTab(name) } }
+                background = rounded(red, 15)
+                setPadding(dp(10), dp(11), dp(10), dp(11))
+                contentDescription = I18n.s(R.string.riva_stop)
+                setOnClickListener {
+                    safeAction(I18n.s(R.string.s442)) {
+                        RecordingService.stop(this@MainActivity)
+                    }
+                }
             }
-            item.addView(
-                NavIconView(name, foreground),
-                LinearLayout.LayoutParams(dp(24), dp(24)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                },
-            )
-            item.addView(
-                text(name, 11f, foreground, bold = active).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(2), 0, 0)
-                },
-            )
             nav.addView(
-                item,
+                stop,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1.2f,
+                ),
+            )
+            val timer = text(
+                formatDuration(engineState.elapsedMs),
+                15f,
+                palette.text,
+                bold = true,
+            ).apply { gravity = Gravity.CENTER }
+            smartTimerText = timer
+            nav.addView(
+                timer,
                 LinearLayout.LayoutParams(
                     0,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     1f,
-                ).apply { setMargins(dp(2), 0, dp(2), 0) },
+                ),
             )
+            val guide = text(
+                I18n.s(R.string.riva_guide_title),
+                12f,
+                if (tab == "guide") red else palette.muted,
+                bold = true,
+            ).apply {
+                gravity = Gravity.CENTER
+                background = if (tab == "guide") {
+                    rounded(palette.accentSoft, 15)
+                } else {
+                    null
+                }
+                setPadding(dp(6), dp(11), dp(6), dp(11))
+                maxLines = 1
+                setOnClickListener {
+                    safeAction(I18n.s(R.string.s334)) { goTab("guide") }
+                }
+            }
+            nav.addView(
+                guide,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ),
+            )
+            val monitor = text(
+                I18n.s(R.string.riva_monitor),
+                12f,
+                if (engineState.monitorEnabled) palette.good else palette.muted,
+                bold = true,
+            ).apply {
+                gravity = Gravity.CENTER
+                background = if (engineState.monitorEnabled) {
+                    rounded(palette.track, 15)
+                } else {
+                    null
+                }
+                setPadding(dp(6), dp(11), dp(6), dp(11))
+                maxLines = 1
+                setOnClickListener {
+                    safeAction(I18n.s(R.string.s075)) {
+                        toggleMonitorFromBar()
+                    }
+                }
+            }
+            nav.addView(
+                monitor,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ),
+            )
+        } else {
+            val keys = if (tab == "guide") {
+                listOf("rec", "guide", "lib", "set")
+            } else {
+                listOf("rec", "lib", "set")
+            }
+            for (key in keys) {
+                val active = tab == key
+                val foreground = if (active) red else palette.muted
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = if (active) {
+                        rounded(palette.accentSoft, 15)
+                    } else {
+                        null
+                    }
+                    setPadding(dp(2), dp(9), dp(2), dp(9))
+                    contentDescription = tabLabel(key)
+                    isSelected = active
+                    setOnClickListener {
+                        safeAction(I18n.s(R.string.s334)) { goTab(key) }
+                    }
+                }
+                item.addView(
+                    NavIconView(key, foreground),
+                    LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                    },
+                )
+                item.addView(
+                    text(tabLabel(key), 11f, foreground, bold = true).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(3), 0, 0)
+                        maxLines = 1
+                    },
+                )
+                nav.addView(
+                    item,
+                    LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1f,
+                    ),
+                )
+            }
         }
         nav.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM,
-        ).apply { setMargins(dp(16), 0, dp(16), dp(14)) }
+        ).apply { setMargins(dp(14), 0, dp(14), dp(14)) }
         return nav
+    }
+
+    private fun toggleMonitorFromBar() {
+        if (!hasRecordPermission()) {
+            requestAudioPermissions()
+            return
+        }
+        val next = !engineState.monitorEnabled
+        AudioEngine.setMonitorEnabled(next)
+        if (next) {
+            RecordingService.startReturn(this)
+        } else {
+            RecordingService.stopReturn(this)
+        }
     }
 
     private fun sideRail(): View {
         val rail = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            background = rounded(
-                if (themeMode == ThemeMode.OLED) Color.BLACK else palette.navBg,
-                0,
-                if (themeMode == ThemeMode.OLED) {
-                    Color.argb(64, 255, 255, 255)
-                } else {
-                    null
-                },
-            )
-            setPadding(dp(12), dp(24), dp(12), dp(24))
+            background = rounded(palette.bgMid, 0)
+            setPadding(dp(16), dp(26), dp(16), dp(26))
         }
         railPadding = { top, bottom, left ->
-            rail.setPadding(left + dp(12), top + dp(24), dp(12), bottom + dp(24))
+            rail.setPadding(left + dp(16), top + dp(26), dp(16), bottom + dp(26))
         }
-        val logo = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        logo.addView(text("Sinal", 20f, palette.text, bold = true))
-        logo.addView(text(".", 20f, red, bold = true))
-        rail.addView(logo)
-        rail.addView(spacer(28))
-        for (name in listOf(I18n.s(R.string.s279), I18n.s(R.string.s322), I18n.s(R.string.s323))) {
-            val active = tab == name
-            val foreground = if (active) Color.WHITE else palette.navInactive
+        rail.addView(
+            logoView(27f).apply { setPadding(dp(10), dp(2), 0, dp(2)) },
+        )
+        rail.addView(
+            text(
+                I18n.s(R.string.riva_subtitle),
+                12f,
+                palette.muted,
+            ).apply { setPadding(dp(10), 0, dp(10), dp(14)) },
+        )
+        for (key in listOf("rec", "guide", "lib", "set")) {
+            val active = tab == key
+            val foreground = if (active) palette.text else palette.muted
             val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                background = rounded(
-                    if (active) red else palette.inputBg,
-                    18,
-                    if (active) {
-                        null
-                    } else if (themeMode == ThemeMode.OLED) {
-                        Color.argb(92, 255, 255, 255)
-                    } else {
-                        palette.cardStroke
-                    },
-                )
-                setPadding(dp(6), dp(13), dp(6), dp(13))
-                contentDescription = name
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = if (active) {
+                    rounded(palette.track, 12)
+                } else {
+                    null
+                }
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                contentDescription = tabLabel(key)
                 isSelected = active
-                setOnClickListener { safeAction(I18n.s(R.string.s334)) { goTab(name) } }
+                setOnClickListener {
+                    safeAction(I18n.s(R.string.s334)) { goTab(key) }
+                }
             }
+            item.addView(NavIconView(key, foreground))
             item.addView(
-                NavIconView(name, foreground),
-                LinearLayout.LayoutParams(dp(24), dp(24)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                },
-            )
-            item.addView(
-                text(name, 13f, foreground, bold = active).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(4), 0, 0)
+                text(tabLabel(key), 15f, foreground, bold = true).apply {
+                    setPadding(dp(10), 0, 0, 0)
                 },
             )
             rail.addView(
@@ -1319,48 +1536,44 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { setMargins(0, dp(5), 0, dp(5)) },
+                ).apply { setMargins(0, dp(3), 0, dp(3)) },
+            )
+        }
+        if (engineState.recording) {
+            rail.addView(spacer(16))
+            val timer = text(
+                formatDuration(engineState.elapsedMs),
+                20f,
+                palette.text,
+                bold = true,
+            ).apply { gravity = Gravity.CENTER }
+            smartTimerText = timer
+            rail.addView(timer)
+            rail.addView(spacer(8))
+            rail.addView(
+                bigButton(I18n.s(R.string.riva_stop), primary = true) {
+                    RecordingService.stop(this)
+                },
             )
         }
         rail.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        rail.addView(
-            text(
-                I18n.s(R.string.s335),
-                11f,
-                palette.muted,
-                bold = true,
-            ).apply { gravity = Gravity.CENTER },
-        )
         return rail
     }
 
+    /** Medidor simples da prévia: barra de 10dp com gradiente
+     * verde, âmbar e vermelho, e linha de retenção de pico. */
     private inner class MeterView : View(this) {
         var peakDb: Double = -120.0
         var rmsDb: Double = -120.0
         var holdDb: Double = -120.0
         var clipping: Boolean = false
 
-        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-        }
-        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-        }
-        private val holdPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-        }
-        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = dp(10).toFloat()
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = dp(1).toFloat()
         }
 
         override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-            val width = MeasureSpec.getSize(widthSpec)
-            setMeasuredDimension(width, dp(58))
+            setMeasuredDimension(MeasureSpec.getSize(widthSpec), dp(10))
         }
 
         private fun fraction(db: Double): Float =
@@ -1372,84 +1585,203 @@ class MainActivity : Activity(), AudioEngine.Listener {
 
         override fun onDraw(canvas: Canvas) {
             try {
-                onDrawInternal(canvas)
+                if (width <= 0 || height <= 0) return
+                val radius = height / 2f
+                paint.shader = null
+                paint.color = palette.track
+                canvas.drawRoundRect(
+                    RectF(0f, 0f, width.toFloat(), height.toFloat()),
+                    radius,
+                    radius,
+                    paint,
+                )
+                val fillWidth = width * fraction(peakDb)
+                if (fillWidth > dp(4)) {
+                    paint.shader = android.graphics.LinearGradient(
+                        0f,
+                        0f,
+                        width.toFloat(),
+                        0f,
+                        intArrayOf(
+                            palette.good,
+                            palette.good,
+                            Color.parseColor("#E8A33D"),
+                            red,
+                        ),
+                        floatArrayOf(0f, 0.55f, 0.82f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    canvas.save()
+                    canvas.clipRect(0f, 0f, fillWidth, height.toFloat())
+                    canvas.drawRoundRect(
+                        RectF(0f, 0f, width.toFloat(), height.toFloat()),
+                        radius,
+                        radius,
+                        paint,
+                    )
+                    canvas.restore()
+                    paint.shader = null
+                }
+                val holdX = width * fraction(holdDb)
+                paint.color = if (clipping) red else palette.text
+                paint.alpha = 140
+                canvas.drawRect(
+                    holdX - dp(1),
+                    0f,
+                    holdX + dp(1),
+                    height.toFloat(),
+                    paint,
+                )
+                paint.alpha = 255
             } catch (error: Throwable) {
-                Log.e("Sinal", I18n.s(R.string.s336), error)
+                Log.e("Riva", I18n.s(R.string.s336), error)
             }
         }
+    }
 
-        private fun onDrawInternal(canvas: Canvas) {
-            if (width <= dp(4) || height <= 0) return
-            val left = dp(2).toFloat()
-            val right = width - dp(2).toFloat()
-            val top = dp(8).toFloat()
-            val barHeight = dp(22).toFloat()
-            val radius = dp(11).toFloat()
-            trackPaint.color = if (themeMode == ThemeMode.OLED) {
-                Color.argb(46, 255, 255, 255)
-            } else {
-                palette.inputBg
-            }
-            canvas.drawRoundRect(
-                RectF(left, top, right, top + barHeight),
-                radius,
-                radius,
-                trackPaint,
+    /**
+     * Onda real em colunas arredondadas, como na prévia. Ao
+     * vivo rola com os picos capturados. Na biblioteca mostra
+     * os picos guardados, com progresso e toque para ouvir
+     * dali quando há ação de busca.
+     */
+    private inner class WaveView(
+        private val heightDp: Int,
+        private val activeColor: Int,
+    ) : View(this) {
+        var peaks: List<Float> = emptyList()
+        var progress: Float = 0f
+        var live: Boolean = false
+        var onSeek: ((Float) -> Unit)? = null
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            setMeasuredDimension(
+                MeasureSpec.getSize(widthSpec),
+                dp(heightDp),
             )
-            val rmsRight = left + (right - left) * fraction(rmsDb)
-            if (rmsRight > left + dp(4)) {
-                fillPaint.color = Color.argb(120, 230, 57, 70)
-                canvas.drawRoundRect(
-                    RectF(left, top, rmsRight, top + barHeight),
-                    radius,
-                    radius,
-                    fillPaint,
-                )
+        }
+
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            val seek = onSeek ?: return super.onTouchEvent(event)
+            if (event.action == android.view.MotionEvent.ACTION_UP &&
+                width > 0
+            ) {
+                performClick()
+                seek((event.x / width).coerceIn(0f, 1f))
+                return true
             }
-            val peakRight = left + (right - left) * fraction(peakDb)
-            if (peakRight > left + dp(4)) {
-                fillPaint.color = red
-                canvas.drawRoundRect(
-                    RectF(left, top + dp(6), peakRight, top + barHeight - dp(6)),
-                    dp(5).toFloat(),
-                    dp(5).toFloat(),
-                    fillPaint,
-                )
+            return true
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            try {
+                if (width <= 0 || height <= 0) return
+                val columns = 72
+                val barWidth = width.toFloat() / columns
+                val mid = height / 2f
+                val data = if (live) {
+                    List(columns) { index ->
+                        peaks.getOrNull(
+                            peaks.size - columns + index,
+                        ) ?: 0f
+                    }
+                } else if (peaks.isEmpty()) {
+                    List(columns) { 0f }
+                } else {
+                    List(columns) { index ->
+                        val start = index * peaks.size / columns
+                        val end = ((index + 1) * peaks.size / columns)
+                            .coerceAtLeast(start + 1)
+                            .coerceAtMost(peaks.size)
+                        peaks.subList(start, end).maxOrNull() ?: 0f
+                    }
+                }
+                for (index in 0 until columns) {
+                    val value = data[index].coerceIn(0f, 1f)
+                    val barHeight = maxOf(
+                        dp(3).toFloat(),
+                        value * (height - dp(14)),
+                    )
+                    paint.color = when {
+                        live && engineState.recording -> activeColor
+                        !live && index.toFloat() / columns <= progress &&
+                            progress > 0f -> activeColor
+                        else -> palette.wave
+                    }
+                    val left = index * barWidth + dp(1.5f.toInt())
+                    canvas.drawRoundRect(
+                        RectF(
+                            left,
+                            mid - barHeight / 2f,
+                            left + barWidth - dp(3),
+                            mid + barHeight / 2f,
+                        ),
+                        dp(3).toFloat(),
+                        dp(3).toFloat(),
+                        paint,
+                    )
+                }
+            } catch (error: Throwable) {
+                Log.e("Riva", I18n.s(R.string.s336), error)
             }
-            val holdX = left + (right - left) * fraction(holdDb)
-            holdPaint.color = if (clipping) {
-                Color.parseColor("#FFD166")
-            } else {
-                palette.text
-            }
-            canvas.drawRoundRect(
-                RectF(holdX - dp(2), top - dp(3), holdX + dp(2), top + barHeight + dp(3)),
-                dp(2).toFloat(),
-                dp(2).toFloat(),
-                holdPaint,
-            )
-            labelPaint.color = palette.muted
-            tickPaint.color = palette.muted
-            val marks = listOf(-60, -40, -20, -12, -6, 0)
-            for (mark in marks) {
-                val x = left + (right - left) * fraction(mark.toDouble())
-                canvas.drawLine(
-                    x,
-                    top + barHeight + dp(5),
-                    x,
-                    top + barHeight + dp(10),
-                    tickPaint,
-                )
-                val label = mark.toString()
-                val labelWidth = labelPaint.measureText(label)
-                val labelX = (x - labelWidth / 2f)
-                    .coerceIn(left, right - labelWidth)
-                canvas.drawText(
-                    label,
-                    labelX,
-                    top + barHeight + dp(24),
-                    labelPaint,
-                )
+        }
+    }
+
+    /** Botão circular de gravar da prévia: 76dp, anel suave,
+     * ponto branco que vira quadrado gravando. */
+    private inner class RecordButtonView(
+        private val recording: Boolean,
+        private val enabledState: Boolean,
+    ) : View(this) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            setMeasuredDimension(dp(76), dp(76))
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            try {
+                val center = width / 2f
+                paint.color = palette.accentSoft
+                canvas.drawCircle(center, center, center, paint)
+                paint.color = red
+                alpha = if (enabledState) 1f else 0.45f
+                canvas.drawCircle(center, center, center - dp(4), paint)
+                paint.color = Color.WHITE
+                if (recording) {
+                    val half = dp(11).toFloat()
+                    canvas.drawRoundRect(
+                        RectF(
+                            center - half,
+                            center - half,
+                            center + half,
+                            center + half,
+                        ),
+                        dp(6).toFloat(),
+                        dp(6).toFloat(),
+                        paint,
+                    )
+                } else {
+                    canvas.drawCircle(
+                        center,
+                        center,
+                        dp(13).toFloat(),
+                        paint,
+                    )
+                }
+            } catch (error: Throwable) {
+                Log.e("Riva", I18n.s(R.string.s336), error)
             }
         }
     }
@@ -1595,7 +1927,11 @@ class MainActivity : Activity(), AudioEngine.Listener {
     }
 
     private fun updateDynamic() {
-        statusPill?.text = statusLabel()
+        statusPill?.text = "●  " + when {
+            engineState.recording -> I18n.s(R.string.riva_recording)
+            engineState.selected != null -> engineState.selected!!.name
+            else -> I18n.s(R.string.riva_no_usb_pill)
+        }
         meterView?.let { meter ->
             meter.peakDb = engineState.peakDb
             meter.rmsDb = engineState.rmsDb
@@ -1603,13 +1939,20 @@ class MainActivity : Activity(), AudioEngine.Listener {
             meter.clipping = engineState.clippingSamples > 0
             meter.invalidate()
         }
-        peakText?.text = formatDb(engineState.peakHoldDb)
-        rmsText?.text = I18n.s(R.string.s378) + formatDb(engineState.rmsDb) +
+        val nums1 = I18n.s(R.string.riva_peak) + " " +
+            formatDb(engineState.peakHoldDb) + "    " +
+            I18n.s(R.string.riva_rms) + " " +
+            formatDb(engineState.rmsDb) +
             if (engineState.clippingSamples > 0) {
-                I18n.s(R.string.s379) + engineState.clippingSamples + I18n.s(R.string.s380)
+                "    clip " + engineState.clippingSamples
             } else {
-                I18n.s(R.string.s381)
+                ""
             }
+        peakText?.text = nums1
+        waveView1?.let { wave ->
+            wave.peaks = engineState.wave1
+            wave.invalidate()
+        }
         meterView2?.let { meter ->
             meter.peakDb = engineState.secondPeakDb
             meter.rmsDb = engineState.secondRmsDb
@@ -1617,26 +1960,25 @@ class MainActivity : Activity(), AudioEngine.Listener {
             meter.clipping = engineState.secondClippingSamples > 0
             meter.invalidate()
         }
-        peakText2?.text = formatDb(engineState.secondPeakHoldDb)
-        rmsText2?.text = I18n.s(R.string.s378) + formatDb(engineState.secondRmsDb) +
+        peakText2?.text = I18n.s(R.string.riva_peak) + " " +
+            formatDb(engineState.secondPeakHoldDb) + "    " +
+            I18n.s(R.string.riva_rms) + " " +
+            formatDb(engineState.secondRmsDb) +
             if (engineState.secondClippingSamples > 0) {
-                I18n.s(R.string.s379) +
-                    engineState.secondClippingSamples + I18n.s(R.string.s380)
+                "    clip " + engineState.secondClippingSamples
             } else {
-                I18n.s(R.string.s381)
+                ""
             }
+        waveView2?.let { wave ->
+            wave.peaks = engineState.wave2
+            wave.invalidate()
+        }
         timerText?.text = formatDuration(engineState.elapsedMs)
+        smartTimerText?.text = formatDuration(engineState.elapsedMs)
         sizeText?.text = if (engineState.recording) {
-            formatSize(engineState.bytesWritten) + I18n.s(R.string.s382) +
-                if (engineState.recordingDual) {
-                    I18n.s(R.string.s383)
-                } else {
-                    ""
-                }
-        } else if (engineState.secondEnabled) {
-            I18n.s(R.string.s384)
+            formatSize(engineState.bytesWritten)
         } else {
-            I18n.s(R.string.s385)
+            ""
         }
         updateProgressBar?.let { bar ->
             val progress = updateProgress
@@ -1654,7 +1996,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
     }
 
     private fun twoColumns(left: LinearLayout, right: LinearLayout): View {
-        if (!wide()) {
+        if (resources.configuration.screenWidthDp < 840) {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(left)
@@ -1669,16 +2011,16 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 LinearLayout.LayoutParams(
                     0,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    1.15f,
-                ).apply { setMargins(0, 0, dp(10), 0) },
+                    1f,
+                ).apply { setMargins(0, 0, dp(7), 0) },
             )
             addView(
                 right,
                 LinearLayout.LayoutParams(
                     0,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    0.85f,
-                ).apply { setMargins(dp(10), 0, 0, 0) },
+                    1f,
+                ).apply { setMargins(dp(7), 0, 0, 0) },
             )
         }
     }
@@ -1690,25 +2032,6 @@ class MainActivity : Activity(), AudioEngine.Listener {
         }
 
     private fun recordTab(column: LinearLayout) {
-        column.addView(
-            text(
-                I18n.s(R.string.s386),
-                if (wide()) 30f else 23f,
-                palette.text,
-                bold = true,
-            ).apply { setPadding(0, dp(6), 0, dp(4)) },
-        )
-        column.addView(
-            text(
-                I18n.s(R.string.s387) +
-                    I18n.s(R.string.s388) +
-                    I18n.s(R.string.s389) +
-                    I18n.s(R.string.s390) +
-                    I18n.s(R.string.s391),
-                14f,
-                palette.subText,
-            ).apply { setPadding(0, 0, 0, dp(8)) },
-        )
         if (engineState.error.isNotBlank()) {
             column.addView(messageCard(engineState.error, isError = true))
         } else if (engineState.message.isNotBlank()) {
@@ -1719,22 +2042,28 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 messageCard(engineState.silenceWarning, isError = true),
             )
         }
-        val left = columnOf(
-            inputCard(),
-            secondInputCard(),
-            meterCard(),
-            returnCard(),
-            guideCard(),
-        )
-        val right = columnOf(lastRecordingCard(), latencyCard(compact = true))
+        val left = columnOf(inputCard(), secondInputCard())
+        val right = columnOf(levelCard(), recordCard())
         column.addView(twoColumns(left, right))
+    }
+
+    private fun guideTab(column: LinearLayout) {
+        if (engineState.error.isNotBlank()) {
+            column.addView(messageCard(engineState.error, isError = true))
+        }
+        column.addView(twoColumns(columnOf(guideCard()), columnOf(returnCard())))
     }
 
     private fun messageCard(message: String, isError: Boolean): View {
         val card = card()
-        card.addView(kicker(if (isError) I18n.s(R.string.s392) else I18n.s(R.string.s393)))
-        card.addView(spacer(6))
-        card.addView(text(message, 14f, palette.text))
+        card.addView(
+            text(
+                message,
+                13.5f,
+                if (isError) red else palette.text,
+                bold = isError,
+            ),
+        )
         return card
     }
 
@@ -1750,23 +2079,15 @@ class MainActivity : Activity(), AudioEngine.Listener {
         }
 
         override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-            setMeasuredDimension(dp(24), dp(24))
+            setMeasuredDimension(dp(19), dp(19))
         }
 
         override fun onDraw(canvas: Canvas) {
-            try {
-                onDrawInternal(canvas)
-            } catch (error: Throwable) {
-                Log.e("Sinal", I18n.s(R.string.s394), error)
-            }
-        }
-
-        private fun onDrawInternal(canvas: Canvas) {
             if (width <= 0 || height <= 0) return
             val center = width / 2f
-            canvas.drawCircle(center, center, dp(9).toFloat(), stroke)
+            canvas.drawCircle(center, center, dp(8).toFloat(), stroke)
             if (selected) {
-                canvas.drawCircle(center, center, dp(5).toFloat(), fill)
+                canvas.drawCircle(center, center, dp(4).toFloat(), fill)
             }
         }
     }
@@ -1783,22 +2104,12 @@ class MainActivity : Activity(), AudioEngine.Listener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(
-                if (selected) {
-                    Color.argb(28, 230, 57, 70)
-                } else {
-                    palette.inputBg
-                },
-                18,
-                if (selected) {
-                    Color.argb(140, 230, 57, 70)
-                } else if (themeMode == ThemeMode.OLED) {
-                    Color.argb(92, 255, 255, 255)
-                } else {
-                    palette.cardStroke
-                },
+                if (selected) palette.accentSoft else palette.card,
+                14,
+                if (selected) red else palette.cardStroke,
             )
-            setPadding(dp(13), dp(12), dp(13), dp(12))
-            contentDescription = I18n.s(R.string.s395) + device.name
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            contentDescription = device.name
             isSelected = selected
             alpha = if (blocked) 0.5f else 1f
             if (!engineState.recording && !blocked) {
@@ -1809,39 +2120,24 @@ class MainActivity : Activity(), AudioEngine.Listener {
         }
         row.addView(
             RadioView(selected),
-            LinearLayout.LayoutParams(dp(24), dp(24)).apply {
-                setMargins(0, 0, dp(11), 0)
+            LinearLayout.LayoutParams(dp(19), dp(19)).apply {
+                setMargins(0, 0, dp(12), 0)
             },
         )
         val labels = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        labels.addView(text(device.name, 16f, palette.text, bold = true))
+        labels.addView(text(device.name, 15f, palette.text, bold = true))
+        val detail = if (blocked) {
+            device.detail + " · " + blockedLabel
+        } else {
+            device.detail
+        }
         labels.addView(
-            text(device.detail, 12f, palette.muted).apply {
-                setPadding(0, dp(3), 0, 0)
+            text(detail, 12.5f, palette.muted).apply {
+                setPadding(0, dp(1), 0, 0)
             },
         )
-        if (selected && confirmed) {
-            labels.addView(
-                text(
-                    I18n.s(R.string.s397),
-                    12f,
-                    if (themeMode == ThemeMode.CLARO) redDark else redSoft,
-                    bold = true,
-                ).apply { setPadding(0, dp(4), 0, 0) },
-            )
-        }
-        if (blocked) {
-            labels.addView(
-                text(
-                    blockedLabel,
-                    12f,
-                    palette.muted,
-                    bold = true,
-                ).apply { setPadding(0, dp(4), 0, 0) },
-            )
-        }
         row.addView(
             labels,
             LinearLayout.LayoutParams(
@@ -1857,70 +2153,39 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { setMargins(0, dp(5), 0, dp(5)) },
+                ).apply { setMargins(0, dp(10), 0, 0) },
             )
         }
-    }
-
-    private fun rateWarning(selected: AudioEngine.UsbInput?): View? {
-        if (selected == null || selected.sampleRates.isEmpty() ||
-            selected.sampleRates.contains(AudioEngine.SAMPLE_RATE)
-        ) {
-            return null
-        }
-        return text(
-            I18n.s(R.string.s398) +
-                I18n.s(R.string.s399) +
-                I18n.s(R.string.s400),
-            13f,
-            palette.subText,
-        ).apply { setPadding(0, dp(6), 0, 0) }
     }
 
     private fun inputCard(): View {
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s401)))
-        card.addView(spacer(8))
+        card.addView(kicker(I18n.s(R.string.riva_input)))
+        card.addView(
+            text(
+                I18n.s(R.string.riva_input_sub),
+                13.5f,
+                palette.muted,
+            ).apply { setPadding(0, dp(4), 0, 0) },
+        )
         if (!hasRecordPermission()) {
-            card.addView(
-                text(
-                    I18n.s(R.string.s402) +
-                        I18n.s(R.string.s403) +
-                        I18n.s(R.string.s404),
-                    14f,
-                    palette.subText,
-                ),
-            )
             card.addView(spacer(12))
             card.addView(
-                bigButton(I18n.s(R.string.s405), primary = true) {
+                text(
+                    I18n.s(R.string.riva_permission),
+                    13.5f,
+                    palette.muted,
+                ),
+            )
+            card.addView(spacer(10))
+            card.addView(
+                bigButton(
+                    I18n.s(R.string.riva_permission_btn),
+                    primary = true,
+                ) {
                     requestAudioPermissions()
                 },
             )
-            card.addView(spacer(10))
-        }
-        if (engineState.devices.none { it.isUsb }) {
-            card.addView(
-                text(
-                    I18n.s(R.string.s406),
-                    17f,
-                    palette.text,
-                    bold = true,
-                ),
-            )
-            card.addView(spacer(6))
-            card.addView(
-                text(
-                    I18n.s(R.string.s407) +
-                        I18n.s(R.string.s408) +
-                        I18n.s(R.string.s409) +
-                        I18n.s(R.string.s410) +
-                        I18n.s(R.string.s411),
-                    14f,
-                    palette.subText,
-                ),
-            )
-            card.addView(spacer(6))
         }
         for (device in engineState.devices) {
             val selected = device.key == engineState.selectedKey
@@ -1932,7 +2197,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                     blockedLabel = if (engineState.secondEnabled &&
                         device.key == engineState.secondSelectedKey
                     ) {
-                        I18n.s(R.string.s412)
+                        I18n.s(R.string.riva_blocked_track2)
                     } else {
                         ""
                     },
@@ -1946,101 +2211,78 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 },
             )
         }
-        rateWarning(engineState.selected)?.let { card.addView(it) }
-        if (engineState.selected == null &&
-            engineState.devices.any { it.isUsb }
-        ) {
-            card.addView(spacer(6))
+        if (engineState.devices.none { it.isUsb }) {
+            card.addView(spacer(12))
             card.addView(
                 text(
-                    I18n.s(R.string.s413) +
-                        I18n.s(R.string.s414),
-                    13f,
-                    palette.subText,
-                ),
+                    I18n.s(R.string.riva_no_usb),
+                    13.5f,
+                    palette.muted,
+                ).apply { gravity = Gravity.CENTER },
             )
         }
-        card.addView(spacer(10))
-        card.addView(
-            smallButton(I18n.s(R.string.s415)) {
-                // Reserva manual. O caminho normal é automático:
-                // abrir, ligar o cabo, reconectar e voltar ao
-                // app detectam e selecionam sozinhos.
-                AudioEngine.refreshDevices()
-                if (hasRecordPermission()) {
-                    runBootStage(I18n.s(R.string.s143)) {
-                        AudioEngine.startMonitor()
-                    }
-                }
-                render()
-            },
-        )
         return card
+    }
+
+    private fun styledSwitch(
+        checked: Boolean,
+        enabled: Boolean,
+        description: String,
+        action: (Boolean) -> Unit,
+    ): Switch = Switch(this).apply {
+        isChecked = checked
+        isEnabled = enabled
+        contentDescription = description
+        thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        trackTintList = ColorStateList.valueOf(
+            if (checked) red else palette.track,
+        )
+        setOnCheckedChangeListener { _, value ->
+            safeAction(description) { action(value) }
+        }
     }
 
     private fun secondInputCard(): View {
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s416)))
-        card.addView(spacer(8))
-        val switchRow = LinearLayout(this).apply {
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        switchRow.addView(
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        titles.addView(kicker(I18n.s(R.string.riva_track2)))
+        titles.addView(
             text(
-                I18n.s(R.string.s417),
-                16f,
-                palette.text,
-                bold = true,
-            ),
+                I18n.s(R.string.riva_track2_sub),
+                13.5f,
+                palette.muted,
+            ).apply { setPadding(0, dp(4), 0, 0) },
+        )
+        header.addView(
+            titles,
             LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f,
             ),
         )
-        val toggle = Switch(this).apply {
-            isChecked = engineState.secondEnabled
-            isEnabled = !engineState.recording
-            contentDescription = I18n.s(R.string.s417)
-            thumbTintList = ColorStateList.valueOf(
-                if (engineState.secondEnabled) red else palette.muted,
-            )
-            trackTintList = ColorStateList.valueOf(
-                if (engineState.secondEnabled) {
-                    Color.argb(110, 230, 57, 70)
-                } else {
-                    Color.argb(70, 160, 160, 160)
-                },
-            )
-            setOnCheckedChangeListener { _, checked ->
-                safeAction(I18n.s(R.string.s064)) {
-                    AudioEngine.setSecondEnabled(checked)
-                    if (checked && hasRecordPermission()) {
-                        runBootStage(I18n.s(R.string.s418)) {
-                            AudioEngine.startMonitor()
-                        }
+        header.addView(
+            styledSwitch(
+                checked = engineState.secondEnabled,
+                enabled = !engineState.recording,
+                description = I18n.s(R.string.riva_track2),
+            ) { checked ->
+                AudioEngine.setSecondEnabled(checked)
+                if (checked && hasRecordPermission()) {
+                    runBootStage(I18n.s(R.string.s418)) {
+                        AudioEngine.startMonitor()
                     }
                 }
-            }
-        }
-        switchRow.addView(toggle)
-        card.addView(switchRow)
-        card.addView(spacer(7))
-        card.addView(
-            text(
-                I18n.s(R.string.s419) +
-                    I18n.s(R.string.s420) +
-                    I18n.s(R.string.s421) +
-                    I18n.s(R.string.s422) +
-                    I18n.s(R.string.s423) +
-                    I18n.s(R.string.s424),
-                13f,
-                palette.subText,
-            ),
+            },
         )
+        card.addView(header)
         if (engineState.secondEnabled) {
-            card.addView(spacer(8))
             for (device in engineState.devices) {
                 val selected = device.key == engineState.secondSelectedKey
                 card.addView(
@@ -2051,7 +2293,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                         blockedLabel = if (
                             device.key == engineState.selectedKey
                         ) {
-                            I18n.s(R.string.s425)
+                            I18n.s(R.string.riva_blocked_track1)
                         } else {
                             ""
                         },
@@ -2065,58 +2307,54 @@ class MainActivity : Activity(), AudioEngine.Listener {
                     },
                 )
             }
-            rateWarning(engineState.secondSelected)?.let {
-                card.addView(it)
+            card.addView(spacer(12))
+            val meter = MeterView().apply {
+                peakDb = engineState.secondPeakDb
+                rmsDb = engineState.secondRmsDb
+                holdDb = engineState.secondPeakHoldDb
+                clipping = engineState.secondClippingSamples > 0
+                contentDescription = I18n.s(R.string.s438)
             }
-            if (engineState.secondSelected == null) {
-                card.addView(spacer(6))
-                card.addView(
-                    text(
-                        I18n.s(R.string.s154) +
-                            I18n.s(R.string.s426) +
-                            I18n.s(R.string.s427),
-                        13f,
-                        palette.subText,
-                    ),
-                )
+            meterView2 = meter
+            card.addView(
+                meter,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(10),
+                ),
+            )
+            val nums = text("", 12.5f, palette.muted)
+            rmsText2 = nums
+            peakText2 = nums
+            card.addView(spacer(8))
+            card.addView(nums)
+            val wave = WaveView(52, palette.good).apply {
+                peaks = engineState.wave2
+                live = true
             }
+            waveView2 = wave
+            card.addView(spacer(10))
+            card.addView(
+                wave,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(52),
+                ),
+            )
             if (engineState.secondError.isNotBlank()) {
                 card.addView(spacer(8))
                 card.addView(
-                    text(
-                        engineState.secondError,
-                        13f,
-                        if (themeMode == ThemeMode.CLARO) {
-                            redDark
-                        } else {
-                            redSoft
-                        },
-                        bold = true,
-                    ),
+                    text(engineState.secondError, 13f, red, bold = true),
                 )
             }
         }
         return card
     }
 
-    private fun meterCard(): View {
+    private fun levelCard(): View {
         val card = card()
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(kicker(if (engineState.secondEnabled) I18n.s(R.string.s428) else I18n.s(R.string.s429)))
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val peak = text(
-            formatDb(engineState.peakHoldDb),
-            24f,
-            palette.text,
-            bold = true,
-        )
-        peakText = peak
-        header.addView(peak)
-        card.addView(header)
-        card.addView(spacer(8))
+        card.addView(kicker(I18n.s(R.string.riva_level)))
+        card.addView(spacer(12))
         val meter = MeterView().apply {
             peakDb = engineState.peakDb
             rmsDb = engineState.rmsDb
@@ -2129,189 +2367,150 @@ class MainActivity : Activity(), AudioEngine.Listener {
             meter,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(58),
+                dp(10),
             ),
         )
-        val rms = text("", 13f, palette.subText, bold = true)
-        rmsText = rms
-        card.addView(rms)
+        val nums = text("", 12.5f, palette.muted)
+        peakText = nums
+        rmsText = nums
         card.addView(spacer(8))
-        val diagnostic = when {
-            engineState.routedVerified -> {
-                val channelsLabel = if (engineState.channels == 2) {
-                    I18n.s(R.string.s431)
-                } else {
-                    I18n.s(R.string.s432)
-                }
-                engineState.sourceLabel + " · " + channelsLabel + " · " +
-                    engineState.actualSampleRate + I18n.s(R.string.s433) +
-                    engineState.effectsLabel + "."
-            }
-            engineState.preparing -> I18n.s(R.string.s434)
-            engineState.selected != null && hasRecordPermission() ->
-                I18n.s(R.string.s435)
-            else -> I18n.s(R.string.s436)
+        card.addView(nums)
+        val wave = WaveView(86, red).apply {
+            peaks = engineState.wave1
+            live = true
         }
-        card.addView(text(diagnostic, 13f, palette.muted))
-        if (engineState.secondEnabled) {
-            card.addView(spacer(16))
-            val header2 = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            header2.addView(kicker(I18n.s(R.string.s437)))
-            header2.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            val peak2 = text(
-                formatDb(engineState.secondPeakHoldDb),
-                24f,
-                palette.text,
-                bold = true,
-            )
-            peakText2 = peak2
-            header2.addView(peak2)
-            card.addView(header2)
-            card.addView(spacer(8))
-            val meter2 = MeterView().apply {
-                peakDb = engineState.secondPeakDb
-                rmsDb = engineState.secondRmsDb
-                holdDb = engineState.secondPeakHoldDb
-                clipping = engineState.secondClippingSamples > 0
-                contentDescription =
-                    I18n.s(R.string.s438)
-            }
-            meterView2 = meter2
-            card.addView(
-                meter2,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(58),
-                ),
-            )
-            val rms2 = text("", 13f, palette.subText, bold = true)
-            rmsText2 = rms2
-            card.addView(rms2)
-            card.addView(spacer(8))
-            val diagnostic2 = when {
-                engineState.secondRoutedVerified -> {
-                    val channelsLabel =
-                        if (engineState.secondChannels == 2) {
-                            I18n.s(R.string.s431)
-                        } else {
-                            I18n.s(R.string.s432)
-                        }
-                    engineState.secondRoutedName + " · " +
-                        engineState.secondSourceLabel + " · " +
-                        channelsLabel + " · " +
-                        engineState.secondActualSampleRate + I18n.s(R.string.s433) +
-                        engineState.secondEffectsLabel + "."
-                }
-                engineState.secondPreparing ->
-                    I18n.s(R.string.s439)
-                engineState.secondSelected != null &&
-                    hasRecordPermission() ->
-                    I18n.s(R.string.s440)
-                else -> I18n.s(R.string.s441)
-            }
-            card.addView(text(diagnostic2, 13f, palette.muted))
-        }
-        card.addView(spacer(14))
-        val timeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        waveView1 = wave
+        card.addView(spacer(10))
+        card.addView(
+            wave,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(86),
+            ),
+        )
+        return card
+    }
+
+    private fun recordCard(): View {
+        val card = card()
+        card.gravity = Gravity.CENTER_HORIZONTAL
+        card.setPadding(dp(16), dp(18), dp(16), dp(20))
         val timer = text(
             formatDuration(engineState.elapsedMs),
-            30f,
+            34f,
             palette.text,
             bold = true,
-        )
+        ).apply { gravity = Gravity.CENTER }
         timerText = timer
-        timeRow.addView(timer)
-        timeRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val size = text("", 13f, palette.muted, bold = true)
+        card.addView(timer)
+        val size = text("", 12.5f, palette.muted)
         sizeText = size
-        timeRow.addView(size)
-        card.addView(timeRow)
-        card.addView(spacer(12))
+        card.addView(size.apply { gravity = Gravity.CENTER })
+        card.addView(spacer(8))
         val canRecord = engineState.recording ||
             (hasRecordPermission() && engineState.routedVerified &&
                 (!engineState.secondEnabled ||
                     engineState.secondRoutedVerified))
+        val button = RecordButtonView(
+            recording = engineState.recording,
+            enabledState = canRecord || !hasRecordPermission(),
+        ).apply {
+            contentDescription = if (engineState.recording) {
+                I18n.s(R.string.riva_stop)
+            } else {
+                I18n.s(R.string.riva_record)
+            }
+            if (canRecord || !hasRecordPermission()) {
+                setOnClickListener {
+                    safeAction(I18n.s(R.string.s442)) {
+                        when {
+                            engineState.recording ->
+                                RecordingService.stop(this@MainActivity)
+                            !hasRecordPermission() ->
+                                requestAudioPermissions()
+                            else -> {
+                                RecordingTrace.begin(this@MainActivity)
+                                RecordingService.start(
+                                    this@MainActivity,
+                                    totalCompensationMs(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        card.addView(
+            button,
+            LinearLayout.LayoutParams(dp(76), dp(76)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            },
+        )
+        card.addView(spacer(8))
         val label = when {
-            engineState.recording -> I18n.s(R.string.s442)
-            !hasRecordPermission() -> I18n.s(R.string.s443)
-            engineState.selected == null -> I18n.s(R.string.s444)
+            engineState.recording -> I18n.s(R.string.riva_stop)
+            !hasRecordPermission() -> I18n.s(R.string.riva_permission_btn)
+            engineState.selected == null -> I18n.s(R.string.riva_no_usb_pill)
             engineState.preparing -> I18n.s(R.string.s445)
-            !engineState.routedVerified ->
-                I18n.s(R.string.s446)
-            engineState.secondEnabled &&
-                engineState.secondSelected == null ->
-                I18n.s(R.string.s447)
-            engineState.secondEnabled && engineState.secondPreparing ->
-                I18n.s(R.string.s448)
+            !engineState.routedVerified -> I18n.s(R.string.s446)
             engineState.secondEnabled &&
                 !engineState.secondRoutedVerified ->
                 I18n.s(R.string.s449)
-            engineState.secondEnabled -> I18n.s(R.string.s450)
-            else -> I18n.s(R.string.s279)
+            else -> I18n.s(R.string.riva_record)
         }
         card.addView(
-            bigButton(
-                label,
-                primary = true,
-                enabled = canRecord || !hasRecordPermission(),
-            ) {
-                when {
-                    engineState.recording -> RecordingService.stop(this)
-                    !hasRecordPermission() -> requestAudioPermissions()
-                    else -> {
-                        RecordingTrace.begin(this)
-                        RecordingService.start(
-                            this,
-                            totalCompensationMs(),
-                        )
-                    }
-                }
+            text(label, 13f, palette.muted, bold = true).apply {
+                gravity = Gravity.CENTER
             },
         )
+        val chips = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        var chipCount = 0
+        if (engineState.guideEnabled && engineState.guideReady) {
+            chips.addView(chip(I18n.s(R.string.riva_guide_armed)) {
+                goTab("guide")
+            })
+            chipCount += 1
+        }
+        if (engineState.monitorEnabled) {
+            if (chipCount > 0) chips.addView(spacer(8).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(8), 1)
+            })
+            chips.addView(chip(I18n.s(R.string.riva_monitor_on)) {
+                goTab("guide")
+            })
+            chipCount += 1
+        }
+        if (chipCount == 0 && !engineState.recording) {
+            chips.addView(chip(I18n.s(R.string.riva_guide_open)) {
+                goTab("guide")
+            })
+        }
+        card.addView(spacer(10))
+        card.addView(chips)
         if (!engineState.recording && engineState.serviceFailed &&
             engineState.routedVerified &&
             (!engineState.secondEnabled ||
                 engineState.secondRoutedVerified)
         ) {
-            card.addView(spacer(10))
+            card.addView(spacer(12))
             if (engineState.recordingIssue.isNotBlank()) {
                 card.addView(
                     text(
                         engineState.recordingIssue,
                         13f,
-                        if (themeMode == ThemeMode.CLARO) redDark else redSoft,
+                        red,
                         bold = true,
                     ),
                 )
                 card.addView(spacer(8))
             }
             card.addView(
-                text(
-                    I18n.s(R.string.s451) +
-                        I18n.s(R.string.s452) +
-                        I18n.s(R.string.s453) +
-                        I18n.s(R.string.s454),
-                    13f,
-                    palette.subText,
-                ),
-            )
-            card.addView(spacer(10))
-            card.addView(
-                bigButton(
-                    I18n.s(R.string.s455),
-                    primary = false,
-                ) {
+                bigButton(I18n.s(R.string.s455), primary = false) {
                     RecordingTrace.begin(this)
-                    RecordingTrace.mark(
-                        this,
-                        I18n.s(R.string.s456),
-                    )
+                    RecordingTrace.mark(this, I18n.s(R.string.s456))
                     if (!AudioEngine.startRecording(
                             totalCompensationMs(),
                             direct = true,
@@ -2322,62 +2521,153 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 },
             )
         }
-        if (engineState.recording) {
-            card.addView(spacer(8))
-            card.addView(
-                text(
-                    if (engineState.directRecording) {
-                        I18n.s(R.string.s457) +
-                            I18n.s(R.string.s458)
-                    } else {
-                        I18n.s(R.string.s459) +
-                            I18n.s(R.string.s460)
-                    },
-                    12f,
-                    palette.muted,
-                ),
-            )
-        }
         return card
     }
 
-
-    private fun returnCard(): View {
-        val card = card()
-        card.addView(kicker(I18n.s(R.string.s461)))
-        card.addView(spacer(8))
-        val switchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+    private fun chip(label: String, action: () -> Unit): TextView =
+        text("●  " + label, 12f, palette.muted, bold = true).apply {
+            background = rounded(palette.track, 999)
+            setPadding(dp(11), dp(5), dp(11), dp(5))
+            contentDescription = label
+            setOnClickListener {
+                safeAction(I18n.s(R.string.s334)) { action() }
+            }
         }
-        switchRow.addView(
-            text(
-                I18n.s(R.string.s462),
-                16f,
-                palette.text,
-                bold = true,
-            ),
+
+    private fun choiceRow(
+        options: List<Pair<String, Boolean>>,
+        action: (Int) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        for (chunk in options.withIndex().chunked(3)) {
+            val row = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for ((index, option) in chunk) {
+                val selected = option.second
+                row.addView(
+                    text(
+                        option.first,
+                        13f,
+                        if (selected) palette.bgMid else palette.muted,
+                        bold = true,
+                    ).apply {
+                        gravity = Gravity.CENTER
+                        background = rounded(
+                            if (selected) palette.text else palette.card,
+                            999,
+                            if (selected) {
+                                palette.text
+                            } else {
+                                palette.cardStroke
+                            },
+                        )
+                        setPadding(dp(14), dp(7), dp(14), dp(7))
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        contentDescription = option.first
+                        setOnClickListener {
+                            safeAction(I18n.s(R.string.s306)) {
+                                action(index)
+                            }
+                        }
+                    },
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        if (index % 3 > 0) setMargins(dp(6), 0, 0, 0)
+                    },
+                )
+            }
+            addView(
+                row,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    if (chunk.first().index > 0) {
+                        setMargins(0, dp(6), 0, 0)
+                    }
+                },
+            )
+        }
+    }
+
+    private fun switchLine(
+        label: String,
+        checked: Boolean,
+        enabled: Boolean,
+        action: (Boolean) -> Unit,
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(
+            text(label, 14.5f, palette.text, bold = true),
             LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f,
             ),
         )
-        val toggle = Switch(this).apply {
-            isChecked = engineState.monitorEnabled
-            contentDescription = I18n.s(R.string.s463)
-            thumbTintList = ColorStateList.valueOf(
-                if (engineState.monitorEnabled) red else palette.muted,
-            )
-            trackTintList = ColorStateList.valueOf(
-                if (engineState.monitorEnabled) {
-                    Color.argb(110, 230, 57, 70)
-                } else {
-                    Color.argb(70, 160, 160, 160)
-                },
-            )
-            setOnCheckedChangeListener { _, checked ->
-              safeAction(I18n.s(R.string.s075)) {
+        addView(styledSwitch(checked, enabled, label, action))
+    }
+
+    private fun volumeSeek(
+        percent: Int,
+        description: String,
+        action: (Int) -> Unit,
+    ): SeekBar = SeekBar(this).apply {
+        max = 100
+        progress = percent
+        contentDescription = description
+        progressTintList = ColorStateList.valueOf(red)
+        thumbTintList = ColorStateList.valueOf(red)
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean,
+            ) {
+                if (fromUser) action(progress)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+    }
+
+    private fun returnCard(): View {
+        val card = card()
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        titles.addView(kicker(I18n.s(R.string.riva_monitor)))
+        titles.addView(
+            text(
+                I18n.s(R.string.riva_monitor_sub),
+                13.5f,
+                palette.muted,
+            ).apply { setPadding(0, dp(4), 0, 0) },
+        )
+        header.addView(
+            titles,
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            ),
+        )
+        header.addView(
+            styledSwitch(
+                checked = engineState.monitorEnabled,
+                enabled = true,
+                description = I18n.s(R.string.riva_monitor),
+            ) { checked ->
                 if (checked) {
                     AudioEngine.setMonitorEnabled(true)
                     if (hasRecordPermission()) {
@@ -2391,425 +2681,215 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 } else {
                     RecordingService.stopReturn(this@MainActivity)
                 }
-              }
-            }
+            },
+        )
+        card.addView(header)
+        card.addView(spacer(14))
+        card.addView(text(I18n.s(R.string.riva_listen), 13.5f, palette.muted))
+        card.addView(spacer(8))
+        val listenOptions = mutableListOf(
+            I18n.s(R.string.riva_track1) to (engineState.monitorSource == 1),
+        )
+        if (engineState.secondEnabled) {
+            listenOptions.add(
+                I18n.s(R.string.riva_track2_name) to
+                    (engineState.monitorSource == 2),
+            )
+            listenOptions.add(
+                I18n.s(R.string.riva_both) to
+                    (engineState.monitorSource == 3),
+            )
         }
-        switchRow.addView(toggle)
-        card.addView(switchRow)
-        card.addView(spacer(7))
         card.addView(
-            text(
-                I18n.s(R.string.s464) +
-                    I18n.s(R.string.s465) +
-                    I18n.s(R.string.s466) +
-                    I18n.s(R.string.s467) +
-                    I18n.s(R.string.s468) +
-                    I18n.s(R.string.s469) +
-                    I18n.s(R.string.s470),
-                13f,
-                palette.subText,
-            ),
+            choiceRow(listenOptions) { index ->
+                AudioEngine.setMonitorSource(index + 1)
+            },
+        )
+        card.addView(spacer(14))
+        card.addView(text(I18n.s(R.string.riva_output), 13.5f, palette.muted))
+        card.addView(spacer(8))
+        val outputOptions = mutableListOf<Pair<String, Boolean>>()
+        val outputKeys = mutableListOf<String>()
+        outputOptions.add(
+            I18n.s(R.string.riva_auto) to
+                engineState.selectedOutputKey.isBlank(),
+        )
+        outputKeys.add("")
+        for (output in engineState.outputs) {
+            outputOptions.add(
+                output.name to
+                    (output.key == engineState.selectedOutputKey),
+            )
+            outputKeys.add(output.key)
+        }
+        card.addView(
+            choiceRow(outputOptions) { index ->
+                AudioEngine.selectOutput(outputKeys[index])
+            },
+        )
+        card.addView(spacer(14))
+        val volumeLabel = text(
+            I18n.s(R.string.riva_monitor_vol) + " " +
+                engineState.monitorVolumePercent + "%",
+            13.5f,
+            palette.muted,
+        )
+        card.addView(volumeLabel)
+        card.addView(
+            volumeSeek(
+                engineState.monitorVolumePercent,
+                I18n.s(R.string.riva_monitor_vol),
+            ) { progress ->
+                AudioEngine.setMonitorVolume(progress)
+                volumeLabel.text = I18n.s(R.string.riva_monitor_vol) +
+                    " " + progress + "%"
+            },
         )
         card.addView(spacer(8))
         card.addView(
             text(
-                I18n.s(R.string.s471) +
-                    I18n.s(R.string.s472) +
-                    I18n.s(R.string.s473) +
-                    I18n.s(R.string.s474) +
-                    I18n.s(R.string.s475) +
-                    I18n.s(R.string.s476),
-                13f,
+                I18n.s(R.string.riva_monitor_warn),
+                13.5f,
                 palette.muted,
             ),
         )
-        card.addView(spacer(12))
-        val volumeLabel = text(
-            I18n.s(R.string.s351) + engineState.monitorVolumePercent + "%",
-            14f,
-            palette.text,
-            bold = true,
-        )
-        card.addView(volumeLabel)
-        val volumeSeek = SeekBar(this).apply {
-            max = 100
-            progress = engineState.monitorVolumePercent
-            contentDescription = I18n.s(R.string.s477)
-            progressTintList = ColorStateList.valueOf(red)
-            thumbTintList = ColorStateList.valueOf(red)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean,
-                ) {
-                    if (fromUser) {
-                        AudioEngine.setMonitorVolume(progress)
-                        volumeLabel.text = I18n.s(R.string.s351) + progress + "%"
-                    }
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-        }
-        card.addView(volumeSeek)
-        card.addView(spacer(8))
-        card.addView(
-            text(
-                I18n.s(R.string.s478),
-                14f,
-                palette.text,
-                bold = true,
-            ),
-        )
-        card.addView(spacer(6))
-        card.addView(
-            outputRow(
-                name = I18n.s(R.string.s479),
-                detail = engineState.selected?.name
-                    ?: I18n.s(R.string.s480),
-                selected = engineState.monitorSource == 1,
-            ) {
-                AudioEngine.setMonitorSource(1)
-            },
-        )
-        if (engineState.secondEnabled) {
-            card.addView(
-                outputRow(
-                    name = I18n.s(R.string.s481),
-                    detail = engineState.secondSelected?.name
-                        ?: I18n.s(R.string.s482),
-                    selected = engineState.monitorSource == 2,
-                ) {
-                    AudioEngine.setMonitorSource(2)
-                },
-            )
-            card.addView(
-                outputRow(
-                    name = I18n.s(R.string.s483),
-                    detail = I18n.s(R.string.s484) +
-                        I18n.s(R.string.s485),
-                    selected = engineState.monitorSource == 3,
-                ) {
-                    AudioEngine.setMonitorSource(3)
-                },
-            )
-        } else {
-            card.addView(spacer(4))
-            card.addView(
-                text(
-                    I18n.s(R.string.s486) +
-                        I18n.s(R.string.s487),
-                    12f,
-                    palette.muted,
-                ),
-            )
-        }
-        card.addView(spacer(8))
-        card.addView(
-            text(
-                I18n.s(R.string.s488),
-                14f,
-                palette.text,
-                bold = true,
-            ),
-        )
-        card.addView(spacer(6))
-        card.addView(
-            outputRow(
-                name = I18n.s(R.string.s489),
-                detail = I18n.s(R.string.s490),
-                selected = engineState.selectedOutputKey.isBlank(),
-            ) {
-                AudioEngine.selectOutput("")
-            },
-        )
-        for (output in engineState.outputs) {
-            card.addView(
-                outputRow(
-                    name = output.name,
-                    detail = output.detail,
-                    selected = output.key == engineState.selectedOutputKey,
-                ) {
-                    AudioEngine.selectOutput(output.key)
-                },
-            )
-        }
-        if (engineState.selectedOutputKey.isNotBlank() &&
-            engineState.selectedOutput == null
-        ) {
-            card.addView(spacer(6))
-            card.addView(
-                text(
-                    I18n.s(R.string.s491) +
-                        I18n.s(R.string.s492),
-                    13f,
-                    palette.subText,
-                ),
-            )
-        }
-        card.addView(spacer(8))
         val status = text(
             returnStatusLabel(),
             13f,
-            if (engineState.monitorError.isNotBlank()) {
-                if (themeMode == ThemeMode.CLARO) redDark else redSoft
-            } else {
-                palette.subText
-            },
-            bold = true,
+            if (engineState.monitorError.isNotBlank()) red else palette.muted,
         )
         returnStatusText = status
+        card.addView(spacer(8))
         card.addView(status)
         return card
     }
 
-    private fun switchRow(
-        label: String,
-        checked: Boolean,
-        enabled: Boolean,
-        description: String,
-        action: (Boolean) -> Unit,
-    ): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        row.addView(
-            text(label, 16f, palette.text, bold = true),
-            LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f,
-            ),
-        )
-        val toggle = Switch(this).apply {
-            isChecked = checked
-            isEnabled = enabled
-            alpha = if (enabled) 1f else 0.45f
-            contentDescription = description
-            thumbTintList = ColorStateList.valueOf(
-                if (checked) red else palette.muted,
-            )
-            trackTintList = ColorStateList.valueOf(
-                if (checked) {
-                    Color.argb(110, 230, 57, 70)
-                } else {
-                    Color.argb(70, 160, 160, 160)
-                },
-            )
-            setOnCheckedChangeListener { _, value ->
-                safeAction(description) { action(value) }
-            }
-        }
-        row.addView(toggle)
-        return row
-    }
-
-    /**
-     * Cartão da faixa guia, no mesmo desenho dos outros.
-     * A guia é só reprodução para tocar junto: nunca entra
-     * no WAV, usa a mesma saída escolhida no cartão Retorno
-     * e toca mesmo com o retorno desligado.
-     */
     private fun guideCard(): View {
         val state = engineState
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s493)))
-        card.addView(spacer(8))
+        card.addView(kicker(I18n.s(R.string.riva_guide_title)))
         card.addView(
-            switchRow(
-                label = I18n.s(R.string.s494),
-                checked = state.guideEnabled,
-                enabled = state.guideReady && !state.recording,
-                description = I18n.s(R.string.s494),
-            ) { checked ->
-                AudioEngine.setGuideEnabled(checked)
+            text(
+                I18n.s(R.string.riva_guide_sub),
+                13.5f,
+                palette.muted,
+            ).apply { setPadding(0, dp(4), 0, 0) },
+        )
+        if (state.guideCountingDown) {
+            val remaining = (
+                (state.guideCountdownRemainingMs + 999L) / 1000L
+                ).coerceIn(1L, 3L)
+            card.addView(spacer(8))
+            card.addView(
+                text(remaining.toString(), 44f, red, bold = true).apply {
+                    gravity = Gravity.CENTER
+                },
+            )
+        }
+        card.addView(spacer(12))
+        val fileLabel = if (state.guideName.isBlank()) {
+            I18n.s(R.string.riva_guide_choose)
+        } else {
+            state.guideName + " · " + formatDuration(state.guideDurationMs)
+        }
+        val buttons = mutableListOf<View>(
+            bigButton(
+                fileLabel,
+                primary = false,
+                enabled = !state.recording,
+            ) {
+                openGuidePicker()
             },
         )
-        card.addView(spacer(7))
-        card.addView(
-            text(
-                I18n.s(R.string.s495) +
-                    I18n.s(R.string.s496) +
-                    I18n.s(R.string.s497) +
-                    I18n.s(R.string.s498) +
-                    I18n.s(R.string.s499) +
-                    I18n.s(R.string.s500) +
-                    I18n.s(R.string.s501) +
-                    I18n.s(R.string.s502),
-                13f,
-                palette.subText,
-            ),
-        )
-        card.addView(spacer(8))
-        card.addView(
-            text(
-                I18n.s(R.string.s503) +
-                    I18n.s(R.string.s504) +
-                    I18n.s(R.string.s505) +
-                    I18n.s(R.string.s506) +
-                    I18n.s(R.string.s507) +
-                    I18n.s(R.string.s508) +
-                    I18n.s(R.string.s509),
-                13f,
-                palette.muted,
-            ),
-        )
-        card.addView(spacer(8))
-        card.addView(
-            text(
-                I18n.s(R.string.s510) +
-                    I18n.s(R.string.s511) +
-                    I18n.s(R.string.s512) +
-                    I18n.s(R.string.s513),
-                13f,
-                palette.muted,
-            ),
-        )
-        card.addView(spacer(12))
-        if (state.guideName.isNotBlank()) {
-            card.addView(
-                text(state.guideName, 15f, palette.text, bold = true),
+        if (state.guideReady) {
+            buttons.add(
+                bigButton(
+                    if (state.guidePlaying) {
+                        I18n.s(R.string.riva_pause_btn)
+                    } else {
+                        I18n.s(R.string.riva_listen_btn)
+                    },
+                    primary = false,
+                ) {
+                    AudioEngine.toggleGuidePlayback()
+                },
             )
-            card.addView(spacer(4))
+        }
+        card.addView(buttonRow(buttons))
+        if (state.guideName.isNotBlank()) {
             val position = text(
                 guidePositionLabel(),
                 13f,
                 palette.muted,
-                bold = true,
             )
             guidePositionText = position
+            card.addView(spacer(8))
             card.addView(position)
-            card.addView(spacer(10))
         }
-        val chooseLabel = if (state.guideName.isBlank()) {
-            I18n.s(R.string.s514)
-        } else {
-            I18n.s(R.string.s515)
-        }
-        if (state.guideName.isBlank()) {
-            card.addView(
-                bigButton(
-                    chooseLabel,
-                    primary = false,
-                    enabled = !state.recording,
-                ) {
-                    openGuidePicker()
-                },
-            )
-        } else {
-            card.addView(
-                buttonRow(
-                    listOf(
-                        smallButton(
-                            chooseLabel,
-                            enabled = !state.recording,
-                        ) {
-                            openGuidePicker()
-                        },
-                        smallButton(
-                            I18n.s(R.string.s516),
-                            enabled = !state.recording,
-                        ) {
-                            AudioEngine.clearGuide()
-                        },
-                    ),
-                ),
-            )
-        }
-        if (state.guideReady) {
-            card.addView(spacer(10))
-            val playLabel = when {
-                state.guideCountingDown -> I18n.s(R.string.s517)
-                state.guidePlaying -> I18n.s(R.string.s518)
-                state.guidePaused -> I18n.s(R.string.s519)
-                state.recording -> I18n.s(R.string.s520)
-                else -> I18n.s(R.string.s521)
-            }
-            card.addView(
-                bigButton(playLabel, primary = true) {
-                    AudioEngine.toggleGuidePlayback()
-                },
-            )
-            card.addView(spacer(12))
-            val volumeLabel = text(
-                I18n.s(R.string.s522) + state.guideVolumePercent + "%",
-                14f,
-                palette.text,
-                bold = true,
-            )
-            card.addView(volumeLabel)
-            val volumeSeek = SeekBar(this).apply {
-                max = 100
-                progress = state.guideVolumePercent
-                contentDescription = I18n.s(R.string.s523)
-                progressTintList = ColorStateList.valueOf(red)
-                thumbTintList = ColorStateList.valueOf(red)
-                setOnSeekBarChangeListener(
-                    object : SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(
-                            seekBar: SeekBar?,
-                            progress: Int,
-                            fromUser: Boolean,
-                        ) {
-                            if (fromUser) {
-                                AudioEngine.setGuideVolume(progress)
-                                volumeLabel.text =
-                                    I18n.s(R.string.s522) + progress + "%"
-                            }
-                        }
-
-                        override fun onStartTrackingTouch(
-                            seekBar: SeekBar?,
-                        ) {
-                        }
-
-                        override fun onStopTrackingTouch(
-                            seekBar: SeekBar?,
-                        ) {
-                        }
-                    },
-                )
-            }
-            card.addView(volumeSeek)
-            card.addView(spacer(8))
-            card.addView(
-                switchRow(
-                    label = I18n.s(R.string.s524),
-                    checked = state.guideRepeat,
-                    enabled = true,
-                    description = I18n.s(R.string.s525),
-                ) { checked ->
-                    AudioEngine.setGuideRepeat(checked)
-                },
-            )
-            card.addView(spacer(8))
-            card.addView(
-                switchRow(
-                    label = I18n.s(R.string.s526),
-                    checked = state.guideCountdownEnabled,
-                    enabled = !state.recording,
-                    description = I18n.s(R.string.s527),
-                ) { checked ->
-                    AudioEngine.setGuideCountdown(checked)
-                },
-            )
-        }
-        card.addView(spacer(10))
+        card.addView(spacer(14))
+        card.addView(
+            switchLine(
+                label = I18n.s(R.string.riva_guide_armed),
+                checked = state.guideEnabled,
+                enabled = state.guideReady && !state.recording,
+            ) { checked ->
+                AudioEngine.setGuideEnabled(checked)
+            },
+        )
+        card.addView(spacer(12))
+        card.addView(
+            switchLine(
+                label = I18n.s(R.string.riva_count),
+                checked = state.guideCountdownEnabled,
+                enabled = !state.recording,
+            ) { checked ->
+                AudioEngine.setGuideCountdown(checked)
+            },
+        )
+        card.addView(spacer(12))
+        card.addView(
+            switchLine(
+                label = I18n.s(R.string.riva_repeat),
+                checked = state.guideRepeat,
+                enabled = true,
+            ) { checked ->
+                AudioEngine.setGuideRepeat(checked)
+            },
+        )
+        card.addView(spacer(14))
+        val volumeLabel = text(
+            I18n.s(R.string.riva_guide_vol) + " " +
+                state.guideVolumePercent + "%",
+            13.5f,
+            palette.muted,
+        )
+        card.addView(volumeLabel)
+        card.addView(
+            volumeSeek(
+                state.guideVolumePercent,
+                I18n.s(R.string.riva_guide_vol),
+            ) { progress ->
+                AudioEngine.setGuideVolume(progress)
+                volumeLabel.text = I18n.s(R.string.riva_guide_vol) +
+                    " " + progress + "%"
+            },
+        )
         val status = text(
             guideStatusLabel(),
             13f,
-            if (state.guideError.isNotBlank()) {
-                if (themeMode == ThemeMode.CLARO) redDark else redSoft
-            } else {
-                palette.subText
-            },
-            bold = true,
+            if (state.guideError.isNotBlank()) red else palette.muted,
         )
         guideStatusText = status
+        card.addView(spacer(8))
         card.addView(status)
+        if (state.guideName.isNotBlank() && !state.recording) {
+            card.addView(spacer(8))
+            card.addView(
+                smallButton(I18n.s(R.string.s516)) {
+                    AudioEngine.clearGuide()
+                },
+            )
+        }
         return card
     }
 
@@ -2998,8 +3078,62 @@ class MainActivity : Activity(), AudioEngine.Listener {
 
     private fun latencyCard(compact: Boolean): View {
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s541)))
-        card.addView(spacer(8))
+        card.addView(kicker(I18n.s(R.string.riva_cal)))
+        card.addView(
+            text(
+                I18n.s(R.string.riva_cal_sub),
+                13.5f,
+                palette.muted,
+            ).apply { setPadding(0, dp(4), 0, 0) },
+        )
+        card.addView(spacer(12))
+        val adjustRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        adjustRow.addView(
+            bigButton("-10 ms", primary = false) {
+                manualAdjustmentMs =
+                    (manualAdjustmentMs - 10).coerceAtLeast(-500)
+                prefs.edit()
+                    .putInt("ajuste_manual_ms", manualAdjustmentMs)
+                    .apply()
+                render()
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        adjustRow.addView(
+            text(
+                totalCompensationMs().toString() + " ms",
+                15f,
+                palette.text,
+                bold = true,
+            ).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            ),
+        )
+        adjustRow.addView(
+            bigButton("+10 ms", primary = false) {
+                manualAdjustmentMs =
+                    (manualAdjustmentMs + 10).coerceAtMost(500)
+                prefs.edit()
+                    .putInt("ajuste_manual_ms", manualAdjustmentMs)
+                    .apply()
+                render()
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        card.addView(adjustRow)
+        card.addView(spacer(12))
         val measured = engineState.calibrationMs
         val measuredText = if (measured == null) {
             I18n.s(R.string.s542)
@@ -3189,55 +3323,52 @@ class MainActivity : Activity(), AudioEngine.Listener {
         return card
     }
 
+    private fun sessionTitle(millis: Long): String {
+        val now = java.util.Calendar.getInstance()
+        val then = java.util.Calendar.getInstance().apply {
+            timeInMillis = millis
+        }
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault())
+            .format(Date(millis))
+        return when {
+            now.get(java.util.Calendar.YEAR) ==
+                then.get(java.util.Calendar.YEAR) &&
+                now.get(java.util.Calendar.DAY_OF_YEAR) ==
+                then.get(java.util.Calendar.DAY_OF_YEAR) ->
+                I18n.s(R.string.riva_today) + ", " + time
+            now.get(java.util.Calendar.YEAR) ==
+                then.get(java.util.Calendar.YEAR) &&
+                now.get(java.util.Calendar.DAY_OF_YEAR) ==
+                then.get(java.util.Calendar.DAY_OF_YEAR) + 1 ->
+                I18n.s(R.string.riva_yesterday) + ", " + time
+            else -> formatDate(millis)
+        }
+    }
+
     private fun libraryTab(column: LinearLayout) {
-        column.addView(
-            text(
-                I18n.s(R.string.s322),
-                if (wide()) 30f else 23f,
-                palette.text,
-                bold = true,
-            ).apply { setPadding(0, dp(6), 0, dp(4)) },
-        )
-        column.addView(
-            text(
-                I18n.s(R.string.s568) +
-                    I18n.s(R.string.s569),
-                14f,
-                palette.subText,
-            ).apply { setPadding(0, 0, 0, dp(8)) },
-        )
-        playerPanel()?.let { column.addView(it) }
         val recordings = RecordingStore.list(this)
         if (recordings.isEmpty()) {
             val card = card()
+            card.setPadding(dp(16), dp(26), dp(16), dp(26))
             card.addView(
                 text(
-                    I18n.s(R.string.s537),
-                    17f,
+                    I18n.s(R.string.riva_empty_lib),
+                    15f,
                     palette.text,
                     bold = true,
-                ),
+                ).apply { gravity = Gravity.CENTER },
             )
-            card.addView(spacer(6))
+            card.addView(spacer(4))
             card.addView(
                 text(
-                    I18n.s(R.string.s570) +
-                        I18n.s(R.string.s571),
-                    14f,
-                    palette.subText,
-                ),
-            )
-            card.addView(spacer(12))
-            card.addView(
-                bigButton(I18n.s(R.string.s572), primary = true) { goTab(I18n.s(R.string.s279)) },
+                    I18n.s(R.string.riva_empty_lib_sub),
+                    13.5f,
+                    palette.muted,
+                ).apply { gravity = Gravity.CENTER },
             )
             column.addView(card)
             return
         }
-        // Sessão dupla entra agrupada: os dois WAV separados
-        // da mesma sessão num cartão só, cada faixa com ouvir,
-        // compartilhar e apagar próprios. Gravação simples
-        // continua como sempre foi.
         val groups = mutableListOf<List<RecordingStore.Recording>>()
         val seenSessions = mutableSetOf<String>()
         for (recording in recordings) {
@@ -3267,7 +3398,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                         0,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         1f,
-                    ).apply { setMargins(0, 0, dp(8), 0) },
+                    ).apply { setMargins(0, 0, dp(7), 0) },
                 )
                 if (index + 1 < groups.size) {
                     row.addView(
@@ -3276,7 +3407,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                             0,
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             1f,
-                        ).apply { setMargins(dp(8), 0, 0, 0) },
+                        ).apply { setMargins(dp(7), 0, 0, 0) },
                     )
                 } else {
                     row.addView(
@@ -3285,7 +3416,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                             0,
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             1f,
-                        ).apply { setMargins(dp(8), 0, 0, 0) },
+                        ).apply { setMargins(dp(7), 0, 0, 0) },
                     )
                 }
                 column.addView(row)
@@ -3301,56 +3432,228 @@ class MainActivity : Activity(), AudioEngine.Listener {
     private fun recordingGroupCard(
         group: List<RecordingStore.Recording>,
     ): View {
-        if (group.size == 1 && group.first().trackNumber == 0) {
-            val recording = group.first()
-            val card = card()
-            card.addView(text(recording.name, 16f, palette.text, bold = true))
-            card.addView(spacer(5))
-            card.addView(
-                text(recordingSummary(recording), 13f, palette.subText),
-            )
-            card.addView(spacer(12))
-            card.addView(recordingButtons(recording))
-            return card
-        }
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s573)))
-        card.addView(spacer(8))
         card.addView(
             text(
-                group.first().sessionKey,
-                16f,
+                sessionTitle(group.first().modifiedAt),
+                15f,
                 palette.text,
                 bold = true,
             ),
         )
-        card.addView(spacer(5))
-        card.addView(
-            text(
-                if (group.size > 1) {
-                    I18n.s(R.string.s574) +
-                        I18n.s(R.string.s575)
-                } else {
-                    I18n.s(R.string.s576) +
-                        I18n.s(R.string.s577)
-                },
-                13f,
-                palette.subText,
-            ),
-        )
         for (recording in group) {
-            card.addView(spacer(14))
-            card.addView(
-                text(recording.name, 15f, palette.text, bold = true),
-            )
-            card.addView(spacer(4))
-            card.addView(
-                text(recordingSummary(recording), 13f, palette.subText),
-            )
-            card.addView(spacer(10))
-            card.addView(recordingButtons(recording))
+            card.addView(trackView(recording))
         }
         return card
+    }
+
+    private fun trackView(recording: RecordingStore.Recording): View {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        val divider = View(this).apply {
+            setBackgroundColor(palette.cardStroke)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(1),
+            ).apply { setMargins(0, 0, 0, dp(12)) }
+        }
+        wrap.addView(divider)
+        val isCurrent = playerPath == recording.file.absolutePath
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val play = text(
+            if (isCurrent && playerPlaying) "❚❚" else "▶",
+            14f,
+            palette.text,
+            bold = true,
+        ).apply {
+            gravity = Gravity.CENTER
+            background = rounded(palette.track, 999)
+            contentDescription = if (isCurrent && playerPlaying) {
+                I18n.s(R.string.riva_pause_btn)
+            } else {
+                I18n.s(R.string.riva_listen_btn)
+            }
+            setOnClickListener {
+                safeAction(I18n.s(R.string.s578)) {
+                    if (isCurrent) {
+                        togglePlayer()
+                        render()
+                    } else {
+                        openPlayer(recording)
+                    }
+                }
+            }
+        }
+        row.addView(
+            play,
+            LinearLayout.LayoutParams(dp(38), dp(38)),
+        )
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        val trackLabel = when (recording.trackNumber) {
+            1 -> I18n.s(R.string.riva_track1)
+            2 -> I18n.s(R.string.riva_track2_name)
+            else -> I18n.s(R.string.riva_track1)
+        }
+        labels.addView(text(trackLabel, 14f, palette.text, bold = true))
+        labels.addView(
+            text(
+                formatDuration(recording.durationMs) + " · WAV · " +
+                    formatSize(recording.sizeBytes),
+                12.5f,
+                palette.muted,
+            ),
+        )
+        row.addView(
+            labels,
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            ),
+        )
+        row.addView(
+            text(I18n.s(R.string.riva_share), 13f, palette.muted, bold = true)
+                .apply {
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    contentDescription = I18n.s(R.string.riva_share)
+                    setOnClickListener {
+                        safeAction(I18n.s(R.string.s583)) {
+                            shareRecording(recording)
+                        }
+                    }
+                },
+        )
+        val armed = recording.file.absolutePath in deleteArmed
+        row.addView(
+            text(
+                if (armed) {
+                    I18n.s(R.string.riva_confirm)
+                } else {
+                    I18n.s(R.string.riva_delete)
+                },
+                13f,
+                if (armed) red else palette.muted,
+                bold = true,
+            ).apply {
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                contentDescription = I18n.s(R.string.riva_delete)
+                setOnClickListener {
+                    safeAction(I18n.s(R.string.s585)) {
+                        if (armed) {
+                            deleteArmed.remove(recording.file.absolutePath)
+                            if (isCurrent) stopPlayer(releaseOnly = false)
+                            RecordingStore.deleteWithPeaks(recording.file)
+                            render()
+                        } else {
+                            deleteArmed.add(recording.file.absolutePath)
+                            render()
+                            playerHandler.postDelayed({
+                                if (deleteArmed.remove(
+                                        recording.file.absolutePath,
+                                    )
+                                ) {
+                                    render()
+                                }
+                            }, 2500L)
+                        }
+                    }
+                }
+            },
+        )
+        wrap.addView(row)
+        val peaks = RecordingStore.readPeaks(recording.file)
+        if (peaks.isEmpty()) {
+            wrap.addView(spacer(8))
+            wrap.addView(
+                text(
+                    I18n.s(R.string.riva_no_wave),
+                    12.5f,
+                    palette.muted,
+                ),
+            )
+            val seek = SeekBar(this).apply {
+                max = recording.durationMs.toInt().coerceAtLeast(1)
+                progress = 0
+                contentDescription = I18n.s(R.string.s580)
+                progressTintList = ColorStateList.valueOf(red)
+                thumbTintList = ColorStateList.valueOf(red)
+                setOnSeekBarChangeListener(
+                    object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(
+                            seekBar: SeekBar?,
+                            progress: Int,
+                            fromUser: Boolean,
+                        ) {
+                            if (fromUser) {
+                                seekPlayer(recording, progress.toLong())
+                            }
+                        }
+
+                        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                    },
+                )
+            }
+            if (isCurrent) playerSeek = seek
+            wrap.addView(seek)
+        } else {
+            val wave = WaveView(48, red).apply {
+                this.peaks = peaks
+                progress = 0f
+                onSeek = { fraction ->
+                    seekPlayer(
+                        recording,
+                        (fraction * recording.durationMs).toLong(),
+                    )
+                }
+            }
+            libraryWaves[recording.file.absolutePath] = wave
+            wrap.addView(spacer(8))
+            wrap.addView(
+                wave,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(48),
+                ),
+            )
+        }
+        if (isCurrent) {
+            val time = text("", 12.5f, palette.muted)
+            playerTime = time
+            wrap.addView(time)
+            if (playerPlaying) schedulePlayerUpdates()
+        }
+        return wrap
+    }
+
+    private fun seekPlayer(
+        recording: RecordingStore.Recording,
+        positionMs: Long,
+    ) {
+        if (playerPath != recording.file.absolutePath || player == null) {
+            openPlayer(recording)
+        }
+        try {
+            player?.seekTo(
+                positionMs.coerceIn(0L, recording.durationMs).toInt(),
+            )
+            if (!playerPlaying) {
+                player?.start()
+                playerPlaying = true
+                schedulePlayerUpdates()
+            }
+        } catch (_: Exception) {
+        }
+        updatePlayerDynamic()
+        render()
     }
 
     private fun openPlayer(recording: RecordingStore.Recording) {
@@ -3378,9 +3681,9 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 Toast.LENGTH_LONG,
             ).show()
         }
-        if (tab != I18n.s(R.string.s322)) {
+        if (tab != "lib") {
             tabHistory.add(tab)
-            tab = I18n.s(R.string.s322)
+            tab = "lib"
             afterTabChange()
         }
         render()
@@ -3446,80 +3749,12 @@ class MainActivity : Activity(), AudioEngine.Listener {
             playerTime?.text = formatDuration(position.toLong()) + I18n.s(R.string.s376) +
                 formatDuration(duration.toLong())
             playerButton?.text = if (playerPlaying) I18n.s(R.string.s532) else I18n.s(R.string.s533)
+            libraryWaves[playerPath]?.let { wave ->
+                wave.progress = position.toFloat() / duration.toFloat()
+                wave.invalidate()
+            }
         } catch (_: Exception) {
         }
-    }
-
-    private fun playerPanel(): View? {
-        if (playerPath.isBlank()) return null
-        val file = File(playerPath)
-        val recording = RecordingStore.parse(file) ?: return null
-        val card = card()
-        card.addView(kicker(I18n.s(R.string.s579)))
-        card.addView(spacer(8))
-        card.addView(text(recording.name, 17f, palette.text, bold = true))
-        card.addView(spacer(5))
-        card.addView(text(recordingSummary(recording), 13f, palette.subText))
-        card.addView(spacer(10))
-        val seek = SeekBar(this).apply {
-            max = recording.durationMs.toInt().coerceAtLeast(1)
-            progress = 0
-            contentDescription = I18n.s(R.string.s580)
-            progressTintList = ColorStateList.valueOf(red)
-            thumbTintList = ColorStateList.valueOf(red)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean,
-                ) {
-                    if (fromUser) {
-                        try {
-                            player?.seekTo(progress)
-                        } catch (_: Exception) {
-                        }
-                        playerTime?.text = formatDuration(progress.toLong()) +
-                            I18n.s(R.string.s376) + formatDuration(recording.durationMs)
-                    }
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-        }
-        playerSeek = seek
-        card.addView(seek)
-        val time = text(
-            I18n.s(R.string.s581) + formatDuration(recording.durationMs),
-            13f,
-            palette.muted,
-            bold = true,
-        )
-        playerTime = time
-        card.addView(time)
-        card.addView(spacer(12))
-        val playButton = smallButton(
-            if (playerPlaying) I18n.s(R.string.s532) else I18n.s(R.string.s533),
-            primary = true,
-        ) {
-            togglePlayer()
-            render()
-        }
-        playerButton = playButton
-        card.addView(
-            buttonRow(
-                listOf(
-                    playButton,
-                    smallButton(I18n.s(R.string.s534)) { shareRecording(recording) },
-                    smallButton(I18n.s(R.string.s582)) {
-                        stopPlayer(releaseOnly = false)
-                        render()
-                    },
-                ),
-            ),
-        )
-        if (playerPlaying) schedulePlayerUpdates()
-        return card
     }
 
     private fun shareRecording(recording: RecordingStore.Recording) {
@@ -3557,7 +3792,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 if (playerPath == recording.file.absolutePath) {
                     stopPlayer(releaseOnly = false)
                 }
-                if (recording.file.delete()) {
+                if (RecordingStore.deleteWithPeaks(recording.file)) {
                     Toast.makeText(
                         this,
                         I18n.s(R.string.s590),
@@ -3576,91 +3811,58 @@ class MainActivity : Activity(), AudioEngine.Listener {
     }
 
     private fun settingsTab(column: LinearLayout) {
-        column.addView(
-            text(
-                I18n.s(R.string.s323),
-                if (wide()) 30f else 23f,
-                palette.text,
-                bold = true,
-            ).apply { setPadding(0, dp(6), 0, dp(4)) },
-        )
-        column.addView(
-            text(
-                I18n.s(R.string.s592),
-                14f,
-                palette.subText,
-            ).apply { setPadding(0, 0, 0, dp(8)) },
-        )
         val left = columnOf(appearanceCard(), latencyCard(compact = false))
-        val right = columnOf(updateCard(), kofiCard(), diagnosticCard())
+        val right = columnOf(
+            micDiagnosticCard(),
+            updateCard(),
+            kofiCard(),
+            diagnosticCard(),
+        )
         column.addView(twoColumns(left, right))
     }
 
     private fun appearanceCard(): View {
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s593)))
-        card.addView(spacer(8))
+        card.addView(kicker(I18n.s(R.string.riva_theme)))
+        card.addView(spacer(10))
         card.addView(
-            text(
-                I18n.s(R.string.s594),
-                16f,
-                palette.text,
-                bold = true,
-            ),
-        )
-        card.addView(spacer(6))
-        card.addView(
-            text(
-                when (themeMode) {
-                    ThemeMode.CLARO ->
-                        I18n.s(R.string.s595) +
-                            I18n.s(R.string.s596)
-                    ThemeMode.ESCURO ->
-                        I18n.s(R.string.s597) +
-                            I18n.s(R.string.s598)
-                    ThemeMode.OLED ->
-                        I18n.s(R.string.s599) +
-                            I18n.s(R.string.s600) +
-                            I18n.s(R.string.s601)
-                },
-                13f,
-                palette.subText,
-            ),
-        )
-        card.addView(spacer(12))
-        fun themeButton(label: String, mode: ThemeMode, stored: String): View =
-            smallButton(label, primary = themeMode == mode) {
+            choiceRow(
+                listOf(
+                    I18n.s(R.string.s602) to (themeMode == ThemeMode.CLARO),
+                    I18n.s(R.string.s603) to (themeMode == ThemeMode.ESCURO),
+                    I18n.s(R.string.s604) to (themeMode == ThemeMode.OLED),
+                ),
+            ) { index ->
+                val mode = listOf(
+                    ThemeMode.CLARO,
+                    ThemeMode.ESCURO,
+                    ThemeMode.OLED,
+                )[index]
+                val stored = listOf("claro", "escuro", "oled")[index]
                 if (themeMode != mode) {
                     themeMode = mode
                     prefs.edit().putString("tema", stored).apply()
                     render()
                 }
-            }
-        card.addView(
-            buttonRow(
-                listOf(
-                    themeButton(I18n.s(R.string.s602), ThemeMode.CLARO, "claro"),
-                    themeButton(I18n.s(R.string.s603), ThemeMode.ESCURO, "escuro"),
-                    themeButton(I18n.s(R.string.s604), ThemeMode.OLED, "oled"),
-                ),
-            ),
+            },
         )
         card.addView(spacer(18))
-        card.addView(kicker(I18n.s(R.string.language_title).uppercase(Locale.getDefault())))
-        card.addView(spacer(8))
-        card.addView(
-            text(
-                I18n.s(R.string.language_desc),
-                13f,
-                palette.subText,
-            ),
-        )
-        card.addView(spacer(12))
+        card.addView(kicker(I18n.s(R.string.riva_lang)))
+        card.addView(spacer(10))
         val languageChoice = I18n.stored(this)
         val sessionActive = engineState.recording ||
             engineState.monitorEnabled || engineState.guidePlaying
-        fun languageButton(label: String, stored: String): View =
-            smallButton(label, primary = languageChoice == stored) {
+        val languages = listOf(
+            I18n.SYSTEM to I18n.s(R.string.language_system),
+            "pt" to "Português",
+            "en" to "English",
+            "es" to "Español",
+        )
+        card.addView(
+            choiceRow(
+                languages.map { it.second to (languageChoice == it.first) },
+            ) { index ->
+                val stored = languages[index].first
                 if (languageChoice != stored) {
                     prefs.edit().putString(I18n.PREF, stored).apply()
                     if (sessionActive) {
@@ -3675,33 +3877,14 @@ class MainActivity : Activity(), AudioEngine.Listener {
                         recreate()
                     }
                 }
-            }
-        card.addView(
-            buttonRow(
-                listOf(
-                    languageButton(
-                        I18n.s(R.string.language_system),
-                        I18n.SYSTEM,
-                    ),
-                    languageButton("Português", "pt"),
-                ),
-            ),
-        )
-        card.addView(spacer(8))
-        card.addView(
-            buttonRow(
-                listOf(
-                    languageButton("English", "en"),
-                    languageButton("Español", "es"),
-                ),
-            ),
+            },
         )
         if (sessionActive) {
             card.addView(spacer(8))
             card.addView(
                 text(
                     I18n.s(R.string.language_applies_reopen),
-                    12f,
+                    12.5f,
                     palette.muted,
                 ),
             )
@@ -3714,9 +3897,9 @@ class MainActivity : Activity(), AudioEngine.Listener {
         if (!UpdateChecker.isNewer(BuildConfig.VERSION_NAME, release.version)) {
             return null
         }
-        if (tab == I18n.s(R.string.s323)) return null
+        if (tab == "set") return null
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s605)))
+        card.addView(kicker(I18n.s(R.string.riva_update)))
         card.addView(spacer(7))
         card.addView(
             text(
@@ -3733,7 +3916,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
                     smallButton(I18n.s(R.string.s608), primary = true) {
                         downloadAndInstall(release)
                     },
-                    smallButton(I18n.s(R.string.s609)) { goTab(I18n.s(R.string.s323)) },
+                    smallButton(I18n.s(R.string.s609)) { goTab("set") },
                 ),
             ),
         )
@@ -3742,12 +3925,12 @@ class MainActivity : Activity(), AudioEngine.Listener {
 
     private fun updateCard(): View {
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s605)))
+        card.addView(kicker(I18n.s(R.string.riva_update)))
         card.addView(spacer(8))
         card.addView(
             text(
-                I18n.s(R.string.s606) + BuildConfig.VERSION_NAME,
-                16f,
+                I18n.s(R.string.riva_version, BuildConfig.VERSION_NAME),
+                13.5f,
                 palette.text,
                 bold = true,
             ),
@@ -3840,7 +4023,7 @@ class MainActivity : Activity(), AudioEngine.Listener {
 
     private fun kofiCard(): View {
         val card = card()
-        card.addView(kicker(I18n.s(R.string.s622)))
+        card.addView(kicker(I18n.s(R.string.riva_support)))
         card.addView(spacer(8))
         card.addView(
             text(
@@ -3937,6 +4120,212 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 I18n.s(R.string.s646),
         )
         card.addView(text(lines.joinToString("\n"), 13f, palette.subText))
+        card.addView(spacer(12))
+        card.addView(
+            smallButton(I18n.s(R.string.riva_refresh_inputs)) {
+                AudioEngine.refreshDevices()
+                if (hasRecordPermission()) {
+                    runBootStage(I18n.s(R.string.s143)) {
+                        AudioEngine.startMonitor()
+                    }
+                }
+                render()
+            },
+        )
+        return card
+    }
+
+
+    private fun micDirectionLabel(direction: Int): String = when (direction) {
+        MicDiagnostic.DIRECTION_FRONT -> I18n.s(R.string.micdiag_front)
+        MicDiagnostic.DIRECTION_REAR -> I18n.s(R.string.micdiag_rear)
+        else -> I18n.s(R.string.micdiag_auto)
+    }
+
+    private fun micSessionActive(): Boolean =
+        engineState.recording || engineState.calibrating ||
+            engineState.monitorEnabled || engineState.guidePlaying ||
+            engineState.guideCountingDown
+
+    private fun stopMicTest(renderAfter: Boolean) {
+        val wasRunning = MicDiagnostic.isRunning || micTestDirection != null
+        MicDiagnostic.stopTest()
+        micTestDirection = null
+        if (wasRunning) micTestStatus = I18n.s(R.string.micdiag_test_stopped)
+        if (renderAfter && wasRunning) render()
+    }
+
+    private fun startMicTest(direction: Int) {
+        if (micSessionActive()) {
+            micTestStatus = I18n.s(R.string.micdiag_session_active)
+            render()
+            return
+        }
+        if (!hasRecordPermission()) {
+            micPendingDirection = direction
+            micTestStatus = I18n.s(R.string.micdiag_permission_needed)
+            requestAudioPermissions()
+            render()
+            return
+        }
+        val error = MicDiagnostic.startTest(
+            applicationContext,
+            direction,
+            object : MicDiagnostic.Listener {
+                override fun onLevel(
+                    testDirection: Int,
+                    peakDb: Double,
+                    rmsDb: Double,
+                    active: String,
+                ) {
+                    runOnUiThread {
+                        if (activityDestroyed ||
+                            micTestDirection != testDirection
+                        ) {
+                            return@runOnUiThread
+                        }
+                        micTestActive = active
+                        micLevelText?.text =
+                            I18n.s(R.string.micdiag_level) + ": " +
+                                formatDb(rmsDb) + " RMS, " +
+                                I18n.s(R.string.micdiag_peak) + " " +
+                                formatDb(peakDb)
+                        micActiveText?.text = active
+                    }
+                }
+
+                override fun onError(testDirection: Int, message: String) {
+                    runOnUiThread {
+                        if (micTestDirection == testDirection) {
+                            micTestDirection = null
+                            micTestStatus = message
+                            render()
+                        }
+                    }
+                }
+            },
+        )
+        if (error != null) {
+            micTestDirection = null
+            micTestStatus = error
+        } else {
+            micTestDirection = direction
+            micTestActive = ""
+            micTestStatus = I18n.s(R.string.micdiag_testing) + ": " +
+                micDirectionLabel(direction)
+        }
+        render()
+    }
+
+    private fun micDiagnosticCard(): View {
+        if (micSnapshot.isBlank()) {
+            micSnapshot = try {
+                MicDiagnostic.snapshot(applicationContext)
+            } catch (error: Throwable) {
+                I18n.s(R.string.micdiag_read_error) + ": " +
+                    (error.message ?: error.javaClass.simpleName)
+            }
+        }
+        val card = card()
+        card.addView(kicker(I18n.s(R.string.riva_diag)))
+        card.addView(spacer(8))
+        card.addView(text(I18n.s(R.string.riva_diag_sub), 13.5f, palette.muted))
+        card.addView(spacer(10))
+        card.addView(text(micSnapshot, 12f, palette.muted))
+        card.addView(spacer(12))
+        card.addView(text(I18n.s(R.string.micdiag_test_hint), 13f, palette.subText))
+        if (micTestStatus.isNotBlank()) {
+            card.addView(spacer(8))
+            card.addView(
+                text(micTestStatus, 13f, palette.text, bold = true),
+            )
+        }
+        val level = text(
+            I18n.s(R.string.micdiag_level) + ": " + formatDb(-120.0),
+            14f,
+            palette.text,
+            bold = true,
+        )
+        micLevelText = level
+        card.addView(spacer(8))
+        card.addView(level)
+        if (micTestActive.isNotBlank() || micTestDirection != null) {
+            val active = text(micTestActive, 12f, palette.muted)
+            micActiveText = active
+            card.addView(spacer(8))
+            card.addView(active)
+        } else {
+            micActiveText = null
+        }
+        card.addView(spacer(12))
+        fun directionButton(label: String, direction: Int): View =
+            smallButton(label, primary = micTestDirection == direction) {
+                startMicTest(direction)
+            }
+        card.addView(
+            buttonRow(
+                listOf(
+                    directionButton(
+                        I18n.s(R.string.micdiag_auto),
+                        MicDiagnostic.DIRECTION_AUTO,
+                    ),
+                    directionButton(
+                        I18n.s(R.string.micdiag_front),
+                        MicDiagnostic.DIRECTION_FRONT,
+                    ),
+                    directionButton(
+                        I18n.s(R.string.micdiag_rear),
+                        MicDiagnostic.DIRECTION_REAR,
+                    ),
+                ),
+            ),
+        )
+        card.addView(spacer(8))
+        card.addView(
+            buttonRow(
+                listOf(
+                    smallButton(
+                        I18n.s(R.string.micdiag_stop_test),
+                        enabled = micTestDirection != null,
+                    ) {
+                        stopMicTest(renderAfter = true)
+                    },
+                    smallButton(I18n.s(R.string.micdiag_refresh)) {
+                        micSnapshot = MicDiagnostic.snapshot(applicationContext)
+                        render()
+                    },
+                ),
+            ),
+        )
+        card.addView(spacer(8))
+        card.addView(
+            bigButton(I18n.s(R.string.micdiag_copy), primary = false) {
+                val full = buildString {
+                    append(micSnapshot)
+                    if (micTestStatus.isNotBlank()) {
+                        append("\n\n")
+                        append(micTestStatus)
+                    }
+                    if (micTestActive.isNotBlank()) {
+                        append("\n\n")
+                        append(micTestActive)
+                    }
+                }
+                val clipboard = getSystemService(CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(
+                    ClipData.newPlainText(
+                        I18n.s(R.string.micdiag_title),
+                        full,
+                    ),
+                )
+                Toast.makeText(
+                    this,
+                    I18n.s(R.string.micdiag_copied),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
         return card
     }
 

@@ -53,7 +53,7 @@ object UpdateChecker {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             c.setRequestProperty(
                 "User-Agent",
-                "Sinal/" + BuildConfig.VERSION_NAME + " (Android)",
+                "Riva/" + BuildConfig.VERSION_NAME + " (Android)",
             )
             if (c.responseCode != 200) {
                 return CheckResult.Failed(
@@ -68,7 +68,8 @@ object UpdateChecker {
                     I18n.s(R.string.s736),
                 )
             val version = tag.trimStart('v', 'V')
-            val wanted = "sinal-" + version + ".apk"
+            val wanted = "riva-" + version + ".apk"
+            val wantedOld = "sinal-" + version + ".apk"
             var apkUrl: String? = null
             var apkName: String? = null
             var apkSize = 0L
@@ -77,8 +78,9 @@ object UpdateChecker {
             if (assets != null) {
                 for (i in 0 until assets.length()) {
                     val asset = assets.getJSONObject(i)
-                    if (asset.optString("name") == wanted) {
-                        apkName = wanted
+                    val assetName = asset.optString("name")
+                    if (assetName == wanted || assetName == wantedOld) {
+                        apkName = assetName
                         apkUrl = asset.optString("browser_download_url")
                             .takeIf { it.startsWith("https://") }
                         apkSize = asset.optLong("size", 0L)
@@ -128,7 +130,7 @@ object UpdateChecker {
             ?: throw IOException(
                 I18n.s(R.string.s739),
             )
-        val name = release.apkName ?: ("sinal-" + release.version + ".apk")
+        val name = release.apkName ?: ("riva-" + release.version + ".apk")
         val dir = File(ctx.cacheDir, "update").apply { mkdirs() }
         val partial = File(dir, name + ".part")
         val out = File(dir, name)
@@ -140,7 +142,7 @@ object UpdateChecker {
             c.readTimeout = 120_000
             c.setRequestProperty(
                 "User-Agent",
-                "Sinal/" + BuildConfig.VERSION_NAME + " (Android)",
+                "Riva/" + BuildConfig.VERSION_NAME + " (Android)",
             )
             if (c.responseCode !in 200..299) {
                 throw IOException(

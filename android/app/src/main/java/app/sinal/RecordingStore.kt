@@ -50,7 +50,7 @@ object RecordingStore {
             null
         }
         val base = if (external != null) {
-            File(external, "Sinal")
+            File(external, "Riva")
         } else {
             File(ctx.filesDir, "recordings")
         }
@@ -65,9 +65,17 @@ object RecordingStore {
     fun list(ctx: Context): List<Recording> {
         return try {
             val dir = directory(ctx)
-            val files = dir.listFiles { file ->
-                file.isFile && file.name.lowercase().endsWith(".wav")
-            } ?: return emptyList()
+            val oldDir = dir.parentFile?.let { File(it, "Sinal") }
+            val dirs = listOfNotNull(
+                dir,
+                oldDir?.takeIf { it.exists() && it != dir },
+            )
+            val files = dirs.flatMap { folder ->
+                folder.listFiles { file ->
+                    file.isFile &&
+                        file.name.lowercase().endsWith(".wav")
+                }?.toList() ?: emptyList()
+            }
             files
                 .mapNotNull { parse(it) }
                 .sortedByDescending { it.modifiedAt }
@@ -122,15 +130,20 @@ object RecordingStore {
      */
     fun recoverPartials(ctx: Context): Int {
         return try {
-            recoverPartialsInternal(ctx)
+            val dir = directory(ctx)
+            val oldDir = dir.parentFile?.let { File(it, "Sinal") }
+            var total = recoverPartialsInternal(dir)
+            if (oldDir != null && oldDir.exists() && oldDir != dir) {
+                total += recoverPartialsInternal(oldDir)
+            }
+            total
         } catch (error: Throwable) {
             noteError(I18n.s(R.string.s282), error)
             0
         }
     }
 
-    private fun recoverPartialsInternal(ctx: Context): Int {
-        val dir = directory(ctx)
+    private fun recoverPartialsInternal(dir: File): Int {
         val partials = dir.listFiles { file ->
             file.isFile && file.name.lowercase().endsWith(".wav.part")
         } ?: return 0
@@ -188,6 +201,38 @@ object RecordingStore {
             }
         }
         return recovered
+    }
+
+    /** Picos da onda guardados ao lado do WAV, um byte por
+     * quarto de segundo, 0 a 255. Gravação antiga sem o
+     * arquivo devolve lista vazia e a biblioteca mostra o
+     * estado simples, sem quebrar. */
+    fun peaksFile(file: File): File =
+        File(file.parentFile, file.name + ".peaks")
+
+    fun writePeaks(file: File, peaks: List<Float>) {
+        val bytes = ByteArray(peaks.size) { index ->
+            (peaks[index].coerceIn(0f, 1f) * 255f).toInt().toByte()
+        }
+        peaksFile(file).writeBytes(bytes)
+    }
+
+    fun readPeaks(file: File): List<Float> {
+        return try {
+            val sidecar = peaksFile(file)
+            if (!sidecar.isFile) return emptyList()
+            sidecar.readBytes().map { (it.toInt() and 0xff) / 255f }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    fun deleteWithPeaks(file: File): Boolean {
+        try {
+            peaksFile(file).delete()
+        } catch (_: Throwable) {
+        }
+        return file.delete()
     }
 
     fun shareUriName(file: File): String = "recordings/" + file.name

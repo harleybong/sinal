@@ -5,7 +5,7 @@ import android.content.res.Configuration
 import java.util.Locale
 
 /**
- * Idioma do Sinal: segue o sistema por padrão, com escolha manual
+ * Idioma do Riva: segue o sistema por padrão, com escolha manual
  * nos Ajustes guardada em preferência. Os textos vivem nos recursos
  * de strings em português, inglês e espanhol, com as mesmas chaves.
  */

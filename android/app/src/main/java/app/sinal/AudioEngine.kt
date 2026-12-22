@@ -187,6 +187,10 @@ object AudioEngine {
         val guideError: String = "",
         val guideOutputName: String = "",
         val guideReady: Boolean = false,
+        // Onda real: pico de cada bloco capturado, agregado
+        // em colunas rolando. Só leitura para desenhar.
+        val wave1: List<Float> = emptyList(),
+        val wave2: List<Float> = emptyList(),
     )
 
     fun interface Listener {
@@ -335,6 +339,20 @@ object AudioEngine {
     private var secondLastSignalAt = 0L
     private var silenceWarning = ""
 
+    private val liveWave1 = ArrayDeque<Float>()
+    private val liveWave2 = ArrayDeque<Float>()
+    private var wavePending1 = 0f
+    private var wavePending2 = 0f
+    private var waveLastAt1 = 0L
+    private var waveLastAt2 = 0L
+    private val recordingPeaks1 = mutableListOf<Float>()
+    private val recordingPeaks2 = mutableListOf<Float>()
+    private var peakBucket1 = 0f
+    private var peakBucket2 = 0f
+    private var peakBucketAt1 = 0L
+    private var peakBucketAt2 = 0L
+    private var recordingCompensationMs = 0L
+
     private var writer: Writer? = null
     private var writer2: Writer? = null
     private var recording = false
@@ -363,7 +381,7 @@ object AudioEngine {
             failure.javaClass.simpleName + ": " +
             (failure.message ?: I18n.s(R.string.s002))
         synchronized(lock) { diagnosticError = line }
-        Log.e("Sinal", line, failure)
+        Log.e("Riva", line, failure)
     }
 
     /**
@@ -382,7 +400,7 @@ object AudioEngine {
             error = I18n.s(R.string.s003) +
                 I18n.s(R.string.s004)
         }
-        Log.e("Sinal", line, failure)
+        Log.e("Riva", line, failure)
         appContext?.let { RecordingTrace.markFailed(it, stage, failure) }
         notifyListeners(structural = true)
     }
@@ -398,7 +416,7 @@ object AudioEngine {
                 I18n.s(R.string.s007) +
                 I18n.s(R.string.s008)
         }
-        Log.e("Sinal", line, failure)
+        Log.e("Riva", line, failure)
         notifyListeners(structural = true)
     }
 
@@ -622,6 +640,8 @@ object AudioEngine {
             },
             guideOutputName = guideOutputName,
             guideReady = guideUri.isNotBlank() && !guidePermissionLost,
+            wave1 = liveWave1.toList(),
+            wave2 = liveWave2.toList(),
         )
     }
 
@@ -897,8 +917,23 @@ object AudioEngine {
         // Entradas pelo nome: USB primeiro, como sempre, mais
         // o microfone interno e o microfone do fone com fio,
         // para a segunda faixa poder ser USB mais celular.
+        var builtinSeen = false
         val inputs = manager.getDevices(AudioManager.GET_DEVICES_INPUTS)
             .filter { isUsefulInput(it.type) }
+            .filter { info ->
+                // O S25+ declara duas entradas internas que
+                // apontam para o mesmo microfone físico de
+                // baixo. Listar uma vez só, sem inventar
+                // frontal e traseiro.
+                if (info.type == AudioDeviceInfo.TYPE_BUILTIN_MIC) {
+                    if (builtinSeen) false else {
+                        builtinSeen = true
+                        true
+                    }
+                } else {
+                    true
+                }
+            }
             .sortedWith(
                 compareBy<AudioDeviceInfo> {
                     when {
@@ -924,7 +959,7 @@ object AudioEngine {
                 ?.takeIf { it.isNotBlank() }
             val plainName = when {
                 info.type == AudioDeviceInfo.TYPE_BUILTIN_MIC ->
-                    I18n.s(R.string.s048)
+                    I18n.s(R.string.riva_phone_mic)
                 product != null -> product
                 info.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ->
                     I18n.s(R.string.s049)
@@ -937,18 +972,28 @@ object AudioEngine {
             }
             val rates = info.sampleRates.toList()
             val counts = info.channelCounts.toList()
-            val parts = mutableListOf(typeLabel(info.type))
-            if (counts.isNotEmpty()) {
-                parts.add(
-                    counts.joinToString(I18n.s(R.string.s051)) {
-                        if (it == 1) I18n.s(R.string.s052) else I18n.s(R.string.s053, it)
-                    },
-                )
+            // Linha curta da lista limpa: tipo e canais que a
+            // captura usa. Taxas ficam no diagnóstico.
+            val chosenChannels = when {
+                counts.contains(2) -> 2
+                counts.contains(1) -> 1
+                counts.isNotEmpty() -> counts.max().coerceIn(1, 2)
+                else -> 0
             }
-            if (rates.isNotEmpty()) {
+            val shortType = when {
+                info.type == AudioDeviceInfo.TYPE_BUILTIN_MIC ->
+                    I18n.s(R.string.riva_builtin)
+                info.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ->
+                    typeLabel(info.type)
+                else -> I18n.s(R.string.riva_usb)
+            }
+            val parts = mutableListOf(shortType)
+            if (chosenChannels > 0) {
                 parts.add(
-                    rates.joinToString(", ") {
-                        String.format(Locale("pt", "BR"), "%.1f kHz", it / 1000.0)
+                    if (chosenChannels == 1) {
+                        I18n.s(R.string.s052)
+                    } else {
+                        I18n.s(R.string.s053, chosenChannels)
                     },
                 )
             }
@@ -1883,7 +1928,7 @@ object AudioEngine {
                     I18n.s(R.string.s098) +
                     I18n.s(R.string.s095)
             }
-            Log.e("Sinal", I18n.s(R.string.s099), failure)
+            Log.e("Riva", I18n.s(R.string.s099), failure)
             notifyListeners(structural = true)
         }
     }
@@ -2020,7 +2065,7 @@ object AudioEngine {
                     (failure.message ?: I18n.s(R.string.s097)) +
                     I18n.s(R.string.s113)
             }
-            Log.e("Sinal", I18n.s(R.string.s114), failure)
+            Log.e("Riva", I18n.s(R.string.s114), failure)
             notifyListeners(structural = true)
             false
         }
@@ -3233,6 +3278,7 @@ object AudioEngine {
                         elapsedMs = now - recordStartedAt
                     }
                 }
+                noteWave(track = 1, level.peakLinear)
                 writeChunk(track = 1, buffer, read)
                 offerMonitorChunk(
                     track = 1,
@@ -3553,6 +3599,7 @@ object AudioEngine {
                         secondLastSignalAt = now
                     }
                 }
+                noteWave(track = 2, level.peakLinear)
                 writeChunk(track = 2, buffer, read)
                 offerMonitorChunk(
                     track = 2,
@@ -3661,6 +3708,55 @@ object AudioEngine {
             }
             if (resume) {
                 mainHandler.postDelayed({ maybeStartDesiredMonitor() }, 150L)
+            }
+        }
+    }
+
+    /**
+     * Pico real do bloco capturado para a onda. Ao vivo vira
+     * coluna a cada 90 ms, rolando as últimas 72. Gravando,
+     * guarda o maior pico de cada 250 ms para a biblioteca
+     * desenhar a onda da gravação. Só leitura: o PCM que vai
+     * para o WAV não muda em nada.
+     */
+    private fun noteWave(track: Int, peakLinear: Double) {
+        val peak = peakLinear.toFloat().coerceIn(0f, 1f)
+        val now = SystemClock.elapsedRealtime()
+        synchronized(lock) {
+            if (track == 1) {
+                wavePending1 = maxOf(wavePending1, peak)
+                if (now - waveLastAt1 >= 90L) {
+                    waveLastAt1 = now
+                    liveWave1.addLast(wavePending1)
+                    wavePending1 = 0f
+                    while (liveWave1.size > 72) liveWave1.removeFirst()
+                }
+                if (recording) {
+                    peakBucket1 = maxOf(peakBucket1, peak)
+                    if (peakBucketAt1 == 0L) peakBucketAt1 = now
+                    if (now - peakBucketAt1 >= 250L) {
+                        recordingPeaks1.add(peakBucket1)
+                        peakBucket1 = 0f
+                        peakBucketAt1 = now
+                    }
+                }
+            } else {
+                wavePending2 = maxOf(wavePending2, peak)
+                if (now - waveLastAt2 >= 90L) {
+                    waveLastAt2 = now
+                    liveWave2.addLast(wavePending2)
+                    wavePending2 = 0f
+                    while (liveWave2.size > 72) liveWave2.removeFirst()
+                }
+                if (recording) {
+                    peakBucket2 = maxOf(peakBucket2, peak)
+                    if (peakBucketAt2 == 0L) peakBucketAt2 = now
+                    if (now - peakBucketAt2 >= 250L) {
+                        recordingPeaks2.add(peakBucket2)
+                        peakBucket2 = 0f
+                        peakBucketAt2 = now
+                    }
+                }
             }
         }
     }
@@ -3850,6 +3946,13 @@ object AudioEngine {
                 writer2 = if (dual) opened[1] else null
             }
             synchronized(lock) {
+                recordingPeaks1.clear()
+                recordingPeaks2.clear()
+                peakBucket1 = 0f
+                peakBucket2 = 0f
+                peakBucketAt1 = 0L
+                peakBucketAt2 = 0L
+                recordingCompensationMs = compensationMs
                 recording = true
                 recordingDual = dual
                 directRecording = direct
@@ -3994,6 +4097,39 @@ object AudioEngine {
                         )
                     }
                     saved.add(track to current.target)
+                    try {
+                        val peaks = synchronized(lock) {
+                            val source = if (track == 1) {
+                                recordingPeaks1.toMutableList().apply {
+                                    add(peakBucket1)
+                                }
+                            } else {
+                                recordingPeaks2.toMutableList().apply {
+                                    add(peakBucket2)
+                                }
+                            }
+                            val buckets = (
+                                kotlin.math.abs(recordingCompensationMs) /
+                                    250L
+                                ).toInt()
+                            when {
+                                recordingCompensationMs > 0L ->
+                                    source.drop(buckets)
+                                recordingCompensationMs < 0L ->
+                                    List(buckets) { 0f } + source
+                                else -> source
+                            }
+                        }
+                        if (peaks.isNotEmpty()) {
+                            RecordingStore.writePeaks(
+                                current.target,
+                                peaks,
+                            )
+                        }
+                    } catch (_: Throwable) {
+                        // Onda guardada é apoio da biblioteca.
+                        // Falha nela nunca desfaz o WAV salvo.
+                    }
                 } catch (e: Throwable) {
                     if (failure == null) failure = e
                     noteDiagnostic(

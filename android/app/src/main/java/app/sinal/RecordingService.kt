@@ -95,7 +95,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                     failure,
                 )
             } else {
-                Log.e("Sinal", I18n.s(R.string.s669), failure)
+                Log.e("Riva", I18n.s(R.string.s669), failure)
             }
             val after = AudioEngine.state()
             if (!after.recording && !after.monitorEnabled) {
@@ -227,7 +227,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 ensureForeground(traceRecording = false)
             } catch (failure: Throwable) {
                 Log.e(
-                    "Sinal",
+                    "Riva",
                     I18n.s(R.string.s673),
                     failure,
                 )
@@ -269,7 +269,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 updateNotification()
             }
         } catch (failure: Throwable) {
-            Log.e("Sinal", I18n.s(R.string.s674), failure)
+            Log.e("Riva", I18n.s(R.string.s674), failure)
         }
     }
 
@@ -317,7 +317,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 I18n.s(R.string.s680)
             state.recording -> I18n.s(R.string.s681)
             state.monitorEnabled -> I18n.s(R.string.s682)
-            else -> "Sinal"
+            else -> "Riva"
         }
         val guideNote = when {
             state.recording && state.guideCountingDown ->
@@ -401,7 +401,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                 buildNotification(),
             )
         } catch (failure: Throwable) {
-            Log.e("Sinal", I18n.s(R.string.s693), failure)
+            Log.e("Riva", I18n.s(R.string.s693), failure)
         }
     }
 
@@ -488,7 +488,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             try {
                 AudioEngine.stopRecording()
             } catch (failure: Throwable) {
-                Log.e("Sinal", I18n.s(R.string.s696), failure)
+                Log.e("Riva", I18n.s(R.string.s696), failure)
             }
             if (!AudioEngine.state().monitorEnabled) {
                 try {
@@ -497,7 +497,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                     )
                 } catch (failure: Throwable) {
                     Log.e(
-                        "Sinal",
+                        "Riva",
                         I18n.s(R.string.s697),
                         failure,
                     )
@@ -510,7 +510,7 @@ class RecordingService : Service(), AudioEngine.Listener {
             try {
                 AudioEngine.setMonitorEnabled(false)
             } catch (failure: Throwable) {
-                Log.e("Sinal", I18n.s(R.string.s698), failure)
+                Log.e("Riva", I18n.s(R.string.s698), failure)
             }
             if (!AudioEngine.state().recording) {
                 try {
@@ -519,7 +519,7 @@ class RecordingService : Service(), AudioEngine.Listener {
                     )
                 } catch (failure: Throwable) {
                     Log.e(
-                        "Sinal",
+                        "Riva",
                         I18n.s(R.string.s699),
                         failure,
                     )
@@ -560,7 +560,7 @@ class StopRecordingReceiver : BroadcastReceiver() {
                 }
             }
         } catch (failure: Throwable) {
-            Log.e("Sinal", I18n.s(R.string.s700), failure)
+            Log.e("Riva", I18n.s(R.string.s700), failure)
         }
     }
 }

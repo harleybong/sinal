@@ -216,7 +216,7 @@ object RustCore {
         }
         val suffix = if (collisionSuffix > 1) "-$collisionSuffix" else ""
         val trackPart = if (track > 0) "-faixa$track" else ""
-        return "sinal-$stamp$suffix$trackPart.wav"
+        return "riva-$stamp$suffix$trackPart.wav"
     }
 
     fun recordingTrack(name: String): Int {

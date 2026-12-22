@@ -11,7 +11,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Entrega arquivos do Sinal a outros apps só quando quem usa
+ * Entrega arquivos do Riva a outros apps só quando quem usa
  * toca em compartilhar ou quando o instalador abre a
  * atualização baixada. Provedor próprio, sem biblioteca extra:
  * serve o APK da pasta update do cache e os WAV da biblioteca,
@@ -32,7 +32,18 @@ class SinalFileProvider : ContentProvider() {
         }
         val file = when (area) {
             "update" -> File(File(ctx.cacheDir, "update"), name)
-            "recordings" -> File(RecordingStore.directory(ctx), name)
+            "recordings" -> {
+                val current = File(RecordingStore.directory(ctx), name)
+                if (current.isFile) {
+                    current
+                } else {
+                    // Gravação da época do nome antigo continua
+                    // compartilhável na pasta velha.
+                    val old = RecordingStore.directory(ctx)
+                        .parentFile?.let { File(File(it, "Sinal"), name) }
+                    old ?: current
+                }
+            }
             else -> throw FileNotFoundException(I18n.s(R.string.s732))
         }
         if (!file.isFile) throw FileNotFoundException(name)

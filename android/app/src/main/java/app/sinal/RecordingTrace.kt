@@ -47,7 +47,7 @@ object RecordingTrace {
                     val context = synchronized(lock) { appContext }
                     if (context != null) recordCrash(context, error)
                 } catch (failure: Throwable) {
-                    Log.e("Sinal", I18n.s(R.string.s704), failure)
+                    Log.e("Riva", I18n.s(R.string.s704), failure)
                 } finally {
                     if (previous != null) {
                         previous.uncaughtException(thread, error)
@@ -146,7 +146,7 @@ object RecordingTrace {
                 history = prefs.getString("historico", "") ?: "",
             )
         } catch (failure: Throwable) {
-            Log.e("Sinal", I18n.s(R.string.s708), failure)
+            Log.e("Riva", I18n.s(R.string.s708), failure)
             Snapshot("", false, "", true, 0L)
         }
     }
@@ -228,7 +228,7 @@ object RecordingTrace {
                     .commit()
             }
         } catch (failure: Throwable) {
-            Log.e("Sinal", I18n.s(R.string.s715), failure)
+            Log.e("Riva", I18n.s(R.string.s715), failure)
         }
     }
 }
