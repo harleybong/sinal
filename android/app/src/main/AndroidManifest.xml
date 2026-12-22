@@ -29,7 +29,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Sinal"
+        android:theme="@style/Theme.Riva"
         android:usesCleartextTraffic="false">
 
         <activity
@@ -41,7 +41,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEARCH" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="riva" android:host="abrir" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.searchable"
+                android:resource="@xml/searchable" />
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <provider
+            android:name=".SearchSuggestionProvider"
+            android:authorities="app.sinal.search"
+            android:exported="true"
+            android:permission="android.permission.GLOBAL_SEARCH" />
 
         <service
             android:name=".RecordingService"
