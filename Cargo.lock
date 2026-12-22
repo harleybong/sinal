@@ -115,7 +115,7 @@ dependencies = [
 
 [[package]]
 name = "sinal-android"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "jni",
  "sinal-core",
@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "sinal-core"
-version = "0.3.0"
+version = "1.0.0"
 
 [[package]]
 name = "syn"

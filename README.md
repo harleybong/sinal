@@ -11,7 +11,7 @@ escolhe a entrada USB pelo nome e grava o sinal como ele chega,
 em WAV PCM de 16 bits a 44,1 kHz, sem ganho automático, sem
 supressão de ruído e sem normalização escondida.
 
-Versão atual: 0.3.0.
+Versão atual: 1.0.0.
 
 ## O que ele faz
 
