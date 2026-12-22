@@ -3,7 +3,7 @@
     <!-- Identidade preto e vermelho da prévia aprovada. As barras
          do sistema ficam transparentes sobre o fundo do app e a
          interface ajusta os ícones ao tema escolhido. -->
-    <style name="Theme.Sinal" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Riva" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0D0A0C</item>
         <item name="android:colorAccent">#E63946</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
