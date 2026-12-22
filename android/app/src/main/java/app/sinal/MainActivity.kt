@@ -30,6 +30,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
@@ -191,12 +192,14 @@ class MainActivity : Activity(), AudioEngine.Listener {
     private var waveView2: WaveView? = null
     private var smartTimerText: TextView? = null
     private var animateTab = false
+    private var lastNavRecording: Boolean? = null
     private val libraryWaves = mutableMapOf<String, WaveView>()
     private val deleteArmed = mutableSetOf<String>()
 
     private var scrollView: ScrollView? = null
     private val scrollPositions = mutableMapOf<String, Int>()
     private var floatingNav: View? = null
+    private var railView: View? = null
     private var railPadding: ((Int, Int, Int) -> Unit)? = null
 
     private var micSnapshot = ""
@@ -1010,8 +1013,10 @@ class MainActivity : Activity(), AudioEngine.Listener {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
+            val rail = sideRail()
+            railView = rail
             row.addView(
-                sideRail(),
+                rail,
                 LinearLayout.LayoutParams(
                     dp(200),
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1099,18 +1104,37 @@ class MainActivity : Activity(), AudioEngine.Listener {
             else -> recordTab(column)
         }
         setContentView(frame)
+        // Animação suave, padrão dele: aba entra em 320 ms com
+        // desaceleração, sem salto da barra. Mudança de contexto
+        // da barra, gravando ou parado, entra item a item em
+        // cascata de 40 ms, cada um em 300 ms, sem atrasar toque
+        // nem voltar, porque a tela já está montada e clicável.
+        val ease = DecelerateInterpolator(1.6f)
         if (animateTab) {
             animateTab = false
             column.alpha = 0f
-            column.translationY = dp(4).toFloat()
+            column.translationY = dp(12).toFloat()
             column.animate().alpha(1f).translationY(0f)
-                .setDuration(250L).start()
-            floatingNav?.let { nav ->
-                nav.translationY = dp(8).toFloat()
-                nav.animate().translationY(0f)
-                    .setDuration(250L).start()
+                .setDuration(320L).setInterpolator(ease).start()
+        }
+        val recordingNow = engineState.recording
+        if (lastNavRecording != null && lastNavRecording != recordingNow) {
+            val bar = (floatingNav ?: railView) as? ViewGroup
+            if (bar != null) {
+                for (i in 0 until bar.childCount) {
+                    val item = bar.getChildAt(i)
+                    item.alpha = 0f
+                    item.translationY = dp(10).toFloat()
+                    item.scaleX = 0.92f
+                    item.scaleY = 0.92f
+                    item.animate().alpha(1f).translationY(0f)
+                        .scaleX(1f).scaleY(1f)
+                        .setStartDelay(i * 40L)
+                        .setDuration(300L).setInterpolator(ease).start()
+                }
             }
         }
+        lastNavRecording = recordingNow
         prepareWindow()
         applySystemBars()
         val restore = scrollPositions[tab] ?: 0
@@ -3909,11 +3933,39 @@ class MainActivity : Activity(), AudioEngine.Listener {
                 bold = true,
             ),
         )
+        if (updateStatus.isNotBlank() || updateDownloading) {
+            card.addView(spacer(8))
+            val status = text(updateStatus, 13f, palette.subText, bold = true)
+            updateStatusText = status
+            card.addView(status)
+        }
+        if (updateDownloading) {
+            card.addView(spacer(8))
+            val bar = ProgressBar(
+                this,
+                null,
+                android.R.attr.progressBarStyleHorizontal,
+            ).apply {
+                max = 100
+                progressTintList = ColorStateList.valueOf(red)
+                indeterminateTintList = ColorStateList.valueOf(red)
+            }
+            updateProgressBar = bar
+            card.addView(bar)
+        }
         card.addView(spacer(10))
         card.addView(
             buttonRow(
                 listOf(
-                    smallButton(I18n.s(R.string.s608), primary = true) {
+                    smallButton(
+                        if (updateDownloading) {
+                            I18n.s(R.string.s616)
+                        } else {
+                            I18n.s(R.string.s608)
+                        },
+                        primary = true,
+                        enabled = !updateDownloading,
+                    ) {
                         downloadAndInstall(release)
                     },
                     smallButton(I18n.s(R.string.s609)) { goTab("set") },
@@ -4389,7 +4441,8 @@ class MainActivity : Activity(), AudioEngine.Listener {
         if (release.apkUrl == null) {
             updateStatus =
                 I18n.s(R.string.s653) +
-                    "sinal-" + release.version + I18n.s(R.string.s654)
+                    "riva-" + release.version + I18n.s(R.string.s654) +
+                    I18n.s(R.string.s659)
             render()
             return
         }

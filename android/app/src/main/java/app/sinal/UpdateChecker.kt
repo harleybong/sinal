@@ -79,7 +79,9 @@ object UpdateChecker {
                 for (i in 0 until assets.length()) {
                     val asset = assets.getJSONObject(i)
                     val assetName = asset.optString("name")
-                    if (assetName == wanted || assetName == wantedOld) {
+                    if (assetName == wanted || assetName == wantedOld ||
+                        (apkUrl == null && assetName.endsWith(".apk"))
+                    ) {
                         apkName = assetName
                         apkUrl = asset.optString("browser_download_url")
                             .takeIf { it.startsWith("https://") }
@@ -88,7 +90,7 @@ object UpdateChecker {
                         apkSha256 = digest
                             .removePrefix("sha256:")
                             .takeIf { digest.startsWith("sha256:") && it.length == 64 }
-                        break
+                        if (assetName == wanted || assetName == wantedOld) break
                     }
                 }
             }
