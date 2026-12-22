@@ -3,14 +3,14 @@
 # não completa a conversa. Mesmo padrão do Farol. Requer SDK 34,
 # JDK 17, NDK e os jars do Kotlin em .tools/kotlin-cache.
 # Uso: ANDROID_HOME=... JAVA_HOME=... ANDROID_NDK_HOME=... \
-#      ./scripts/build-apk-manual.sh 0.2.1 7
+#      ./scripts/build-apk-manual.sh 0.3.0 7
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:?defina ANDROID_HOME}"
 JDK="${JAVA_HOME:?defina JAVA_HOME}"
 CACHE="${KOTLIN_CACHE:-.tools/kotlin-cache}"
-VERSAO="${1:-0.2.1}"
-CODIGO="${2:-7}"
+VERSAO="${1:-0.3.0}"
+CODIGO="${2:-8}"
 BT="$SDK/build-tools/34.0.0"
 KC=$(find "$CACHE" -name "kotlin-compiler-embeddable-2.0.20.jar" | head -1)
 KS=$(find "$CACHE" -name "kotlin-stdlib-2.0.20.jar" | head -1)
@@ -52,7 +52,7 @@ CHAVE="${SINAL_KEYSTORE:-.tools/sinal-release.keystore}"
 SENHA_ARQUIVO="${SINAL_KEYSTORE_PASS_FILE:-.tools/sinal-release.pass}"
 APELIDO="${SINAL_KEY_ALIAS:-sinal}"
 if [ -f "$CHAVE" ] && [ -f "$SENHA_ARQUIVO" ]; then
-  SAIDA="entrega/sinal-$VERSAO.apk"
+  SAIDA="entrega/riva-$VERSAO.apk"
   "$BT/apksigner" sign --ks "$CHAVE" --ks-key-alias "$APELIDO" \
     --ks-pass "file:$SENHA_ARQUIVO" --key-pass "file:$SENHA_ARQUIVO" \
     --out "$SAIDA" "$WORK/aligned.apk"
