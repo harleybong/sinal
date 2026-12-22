@@ -1,17 +1,17 @@
-# Sinal
+# Riva
 
 Gravador seco por USB para Android, em português, inglês e
 espanhol, com interface em Kotlin e núcleo em Rust.
 
-O Sinal nasceu de um problema simples: ligar um pedal ou
+O Riva nasceu de um problema simples: ligar um pedal ou
 microfone USB direto numa caixa de som soa limpo, mas gravar no
 celular costuma passar pelo processamento de voz do aparelho,
-com ganho automático, supressão de ruído e compressão. O Sinal
+com ganho automático, supressão de ruído e compressão. O Riva
 escolhe a entrada USB pelo nome e grava o sinal como ele chega,
 em WAV PCM de 16 bits a 44,1 kHz, sem ganho automático, sem
 supressão de ruído e sem normalização escondida.
 
-Versão atual: 0.2.1.
+Versão atual: 0.3.0.
 
 ## O que ele faz
 
@@ -25,8 +25,8 @@ Versão atual: 0.2.1.
   enxerga, inclusive duas ligadas por hub. Abrir o app com o
   cabo já ligado, ligar o cabo com o app aberto, reconectar
   e voltar ao app selecionam a entrada sozinhos e acordam o
-  medidor, sem tocar em Atualizar lista, que continua como
-  reserva manual. Uma única entrada conectada seleciona
+  medidor, sem tocar em Atualizar lista, que fica no diagnóstico
+  dos Ajustes como reserva manual. Uma única entrada conectada seleciona
   sozinha, a escolha guardada volta sozinha ao reconectar e,
   com duas em hub, a escolha só muda pelo toque.
 - Fixa a entrada escolhida, pede a fonte crua do Android
@@ -70,7 +70,7 @@ Versão atual: 0.2.1.
   saturação segura, e nunca altera o PCM gravado nem o
   medidor. Se o retorno atrasar, quadros são descartados só
   do retorno, nunca do WAV.
-- Faixa guia opcional no cartão Faixa guia da aba Gravar:
+- Faixa guia opcional na aba Guia e retorno:
   escolha um arquivo de áudio pelo seletor de documento do
   Android, sem permissão ampla de armazenamento, com
   permissão persistente de leitura quando o Android der.
@@ -87,6 +87,12 @@ Versão atual: 0.2.1.
   desligado, e prévia com ouvir, pausar e continuar. A guia
   nunca entra no WAV: é só reprodução, sem caminho de
   mistura para o arquivo.
+- Onda real da gravação, desenhada do pico de cada bloco
+  capturado e rolando enquanto grava, faixa 1 e faixa 2
+  separadas. Os picos ficam guardados ao lado do WAV e a
+  biblioteca mostra a onda de cada faixa, com toque num
+  ponto da onda para ouvir dali. Gravação antiga sem picos
+  guardados mostra estado simples, sem quebrar.
 - Biblioteca das gravações com ouvir, buscar na faixa,
   compartilhar e apagar, agrupando as duas faixas da mesma
   sessão num cartão só. Gravação interrompida por queda do
@@ -96,10 +102,15 @@ Versão atual: 0.2.1.
   compensação explícita na gravação seguinte: atraso positivo
   apara o começo da faixa, valor negativo acrescenta silêncio
   no começo. Desligar a compensação grava o arquivo bruto.
-- Interface para celular e tablet: barra flutuante no
-  celular, trilho lateral e duas colunas a partir de 600dp de
+- Interface simples para celular e tablet: aba Gravar limpa
+  só com entrada, faixa 2, nível, onda e botão circular,
+  guia e retorno em aba própria, barra inferior inteligente
+  que parado mostra gravar, biblioteca e ajustes e gravando
+  vira o controle da gravação, animação ao mudar de aba,
+  trilho lateral a partir de 600dp e duas colunas quando há
   largura, retrato e paisagem sem travar orientação. Temas
-  claro, escuro e preto OLED.
+  claro, escuro e preto OLED. Atalhos pesquisáveis por
+  função, gravador, microfone e USB, nos três idiomas.
 - Atualização automática pelas releases do GitHub do projeto,
   com progresso de download, conferência de tamanho e hash
   quando a release fornece, e instalador do Android para
@@ -109,28 +120,28 @@ Versão atual: 0.2.1.
 ## Uso com pedal e microfone USB
 
 Ligue o Tank-G v2 ou outro microfone USB no celular ou no
-tablet, direto ou por hub. Abra o Sinal, permita o microfone
+tablet, direto ou por hub. Abra o Riva, permita o microfone
 quando o Android pedir e escolha a entrada pelo nome na tela
 Gravar. Espere o aviso de entrada confirmada, confira o
 medidor tocando ou falando e toque em Gravar.
 
 Se o nível ficar baixo ou alto demais, ajuste no pedal, no
-microfone ou na interface USB. O Sinal não corrige ganho por
+microfone ou na interface USB. O Riva não corrige ganho por
 você, porque corrigir ganho era justamente o problema.
 
 ## Limites honestos
 
 - A fonte crua depende do aparelho. Quando o Android não
-  declara suporte à fonte sem processamento, o Sinal usa a
+  declara suporte à fonte sem processamento, o Riva usa a
   fonte de reconhecimento de voz, que a documentação oficial
   descreve sem ganho automático nem supressão de ruído, e
   mostra na tela qual fonte entrou.
 - Se a entrada USB não declarar 44,1 kHz, o arquivo sai em
   44,1 kHz, mas o Android pode converter a taxa antes de
-  entregar o áudio. O Sinal avisa quando isso pode acontecer.
+  entregar o áudio. O Riva avisa quando isso pode acontecer.
 - Captura simultânea de dois aparelhos depende do Android e
   do aparelho: o sistema pode silenciar uma das capturas ou
-  recusar o segundo aparelho. O Sinal confere o roteamento
+  recusar o segundo aparelho. O Riva confere o roteamento
   real das duas, lê o aviso de captura silenciada quando o
   Android entrega esse relato e mostra aviso na tela, mas só
   o teste no aparelho real prova a captura simultânea.
@@ -152,7 +163,7 @@ você, porque corrigir ganho era justamente o problema.
   conhece, como o do próprio aparelho USB. O ajuste manual
   existe para alinhar de ouvido.
 - Sem root, o Android não instala atualização em silêncio. O
-  Sinal baixa e confere o APK e abre o instalador para você
+  Riva baixa e confere o APK e abre o instalador para você
   confirmar.
 
 ## Construção
@@ -173,7 +184,7 @@ release falha alto sem eles, sem publicar APK sem assinatura.
 
 ## Apoie o projeto
 
-Se o Sinal ajudar no seu som, você pode apoiar o projeto pelo
+Se o Riva ajudar no seu som, você pode apoiar o projeto pelo
 Ko-fi: https://ko-fi.com/harleynascimento
 
 ## Licença
