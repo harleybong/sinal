@@ -252,7 +252,7 @@ pub fn session_file_name(stamp: &str, collision_suffix: u32, track: u8) -> Optio
     if collision_suffix == 1 || track > 2 {
         return None;
     }
-    let mut name = format!("sinal-{stamp}");
+    let mut name = format!("riva-{stamp}");
     if collision_suffix > 1 {
         name.push_str(&format!("-{collision_suffix}"));
     }
@@ -489,6 +489,7 @@ mod tests {
     #[test]
     fn nome_de_gravacao_valido() {
         assert!(valid_recording_name("sinal-20261219-180000.wav"));
+        assert!(valid_recording_name("riva-20261219-180000.wav"));
         assert!(valid_recording_name("sinal-20261219-180000-2.wav"));
         assert!(valid_recording_name("sinal-20261219-180000-faixa2.wav"));
         assert!(!valid_recording_name("../segredo.wav"));
@@ -500,19 +501,19 @@ mod tests {
     fn nome_de_sessao_simples_e_dupla() {
         assert_eq!(
             session_file_name("20261219-191500", 0, 0).as_deref(),
-            Some("sinal-20261219-191500.wav")
+            Some("riva-20261219-191500.wav")
         );
         assert_eq!(
             session_file_name("20261219-191500", 0, 1).as_deref(),
-            Some("sinal-20261219-191500-faixa1.wav")
+            Some("riva-20261219-191500-faixa1.wav")
         );
         assert_eq!(
             session_file_name("20261219-191500", 0, 2).as_deref(),
-            Some("sinal-20261219-191500-faixa2.wav")
+            Some("riva-20261219-191500-faixa2.wav")
         );
         assert_eq!(
             session_file_name("20261219-191500", 3, 2).as_deref(),
-            Some("sinal-20261219-191500-3-faixa2.wav")
+            Some("riva-20261219-191500-3-faixa2.wav")
         );
         assert!(session_file_name("19/12/2026", 0, 1).is_none());
         assert!(session_file_name("20261219-191500", 1, 1).is_none());
@@ -521,18 +522,15 @@ mod tests {
 
     #[test]
     fn sessao_agrupa_as_duas_faixas() {
-        let one = "sinal-20261219-191500-faixa1.wav";
-        let two = "sinal-20261219-191500-faixa2.wav";
+        let one = "riva-20261219-191500-faixa1.wav";
+        let two = "riva-20261219-191500-faixa2.wav";
         assert_eq!(recording_track(one), 1);
         assert_eq!(recording_track(two), 2);
         assert_eq!(session_key(one), session_key(two));
-        assert_eq!(session_key(one).as_deref(), Some("sinal-20261219-191500"));
-        let simple = "sinal-20261219-191500.wav";
+        assert_eq!(session_key(one).as_deref(), Some("riva-20261219-191500"));
+        let simple = "riva-20261219-191500.wav";
         assert_eq!(recording_track(simple), 0);
-        assert_eq!(
-            session_key(simple).as_deref(),
-            Some("sinal-20261219-191500")
-        );
+        assert_eq!(session_key(simple).as_deref(), Some("riva-20261219-191500"));
         assert_ne!(
             session_key("sinal-20261219-191501-faixa1.wav"),
             session_key(one)
