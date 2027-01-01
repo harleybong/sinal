@@ -65,6 +65,7 @@ jobs:
         run: |
           VERSAO="${TAG_NAME#v}"
           mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/riva-$VERSAO.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "dist/sinal-$VERSAO.apk"
           ls -l dist
       - name: Guardar o APK como artefato da execução
@@ -80,9 +81,9 @@ jobs:
           VERSAO="${TAG_NAME#v}"
           NOTAS="docs/releases/$TAG_NAME.md"
           if gh release view "$TAG_NAME" > /dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "dist/sinal-$VERSAO.apk" --clobber
+            gh release upload "$TAG_NAME" "dist/riva-$VERSAO.apk" "dist/sinal-$VERSAO.apk" --clobber
           elif [ -f "$NOTAS" ]; then
-            gh release create "$TAG_NAME" "dist/sinal-$VERSAO.apk" --title "Sinal $TAG_NAME" --notes-file "$NOTAS"
+            gh release create "$TAG_NAME" "dist/riva-$VERSAO.apk" "dist/sinal-$VERSAO.apk" --title "Riva $TAG_NAME" --notes-file "$NOTAS"
           else
-            gh release create "$TAG_NAME" "dist/sinal-$VERSAO.apk" --title "Sinal $TAG_NAME" --generate-notes
+            gh release create "$TAG_NAME" "dist/riva-$VERSAO.apk" "dist/sinal-$VERSAO.apk" --title "Riva $TAG_NAME" --generate-notes
           fi
