@@ -558,4 +558,35 @@ mod tests {
         assert!(mix_return_pcm16(&pcm(&[1]), 3, &pcm(&[1]), 1, 1000).is_empty());
         assert_eq!(mix_return_pcm16(&[], 1, &[], 2, 1000), Vec::<u8>::new());
     }
+    #[test]
+    fn igualdade_byte_a_byte_wav_e_copia_do_retorno() {
+        // Guarda para O3 e O4: qualquer mudança futura na
+        // fronteira nativa ou na conta precisa manter estes
+        // bytes. Nesta rodada o caminho quente não foi religado,
+        // porque a igualdade de ponta a ponta no aparelho não
+        // pôde ser provada aqui, e o áudio seco não se arrisca.
+        let samples: Vec<i16> = (-32768..=32767).step_by(997).map(|v| v as i16).collect();
+        let input = pcm(&samples);
+        let original = input.clone();
+        for gain in [0u32, 250, 1000, 2000] {
+            let copy = apply_gain_pcm16(&input, gain);
+            let reference: Vec<u8> = samples
+                .iter()
+                .flat_map(|s| {
+                    let scaled = i32::from(*s) * gain as i32 / 1000;
+                    let clamped = scaled.clamp(i32::from(i16::MIN), i32::from(i16::MAX));
+                    (clamped as i16).to_le_bytes()
+                })
+                .collect();
+            assert_eq!(copy, reference);
+            assert_eq!(input, original);
+        }
+        let header = wav_header(2, 44100, input.len() as u64).unwrap();
+        let mut wav = header.to_vec();
+        wav.extend_from_slice(&input);
+        assert_eq!(&wav[44..], &original[..]);
+        let mixed = mix_return_pcm16(&input, 2, &input, 2, 500);
+        assert_eq!(input, original);
+        assert_eq!(mixed.len(), input.len());
+    }
 }

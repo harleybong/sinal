@@ -11,7 +11,7 @@ escolhe a entrada USB pelo nome e grava o sinal como ele chega,
 em WAV PCM de 16 bits a 44,1 kHz, sem ganho automático, sem
 supressão de ruído e sem normalização escondida.
 
-Versão atual: 1.0.0.
+Versão atual: 1.1.0.
 
 ## O que ele faz
 
@@ -93,6 +93,21 @@ Versão atual: 1.0.0.
   biblioteca mostra a onda de cada faixa, com toque num
   ponto da onda para ouvir dali. Gravação antiga sem picos
   guardados mostra estado simples, sem quebrar.
+- Marcadores durante a gravação: toque em Marcar ponto sem
+  parar, os instantes ficam em arquivo lateral junto do WAV,
+  fora dos bytes gravados, e na biblioteca a onda mostra os
+  marcadores com chips de tempo que pulam a reprodução para
+  cada ponto.
+- Trecho em repetição na faixa guia: início e fim marcados
+  na posição atual, repetindo só o trecho com contagem de
+  voltas, e metrônomo gerado no aparelho com andamento,
+  compasso 2/4, 3/4, 4/4 ou 6/8, acento no primeiro tempo
+  e volume próprio, junto com a guia ou sozinho. Os dois são
+  só reprodução e nunca entram no WAV.
+- Alinhamento fino entre faixas na biblioteca: deslocar a
+  faixa 2 em passos de 1, 10 e 100 ms e exportar cópia
+  alinhada com silêncio inicial ou corte, sem mexer nos
+  originais.
 - Biblioteca das gravações com ouvir, buscar na faixa,
   compartilhar e apagar, agrupando as duas faixas da mesma
   sessão num cartão só. Gravação interrompida por queda do

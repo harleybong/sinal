@@ -26,6 +26,7 @@ object ApkInstaller {
             activity.packageManager.canRequestPackageInstalls()
 
     fun requestPermission(activity: Activity) {
+        if (activity.isFinishing || activity.isDestroyed) return
         try {
             activity.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
@@ -37,6 +38,7 @@ object ApkInstaller {
     }
 
     fun installApk(activity: Activity, file: File): Boolean {
+        if (activity.isFinishing || activity.isDestroyed) return false
         if (!canInstall(activity)) return false
         return try {
             val uri = Uri.parse(

@@ -187,6 +187,21 @@ object AudioEngine {
         val guideError: String = "",
         val guideOutputName: String = "",
         val guideReady: Boolean = false,
+        // Marcadores da gravação atual, em ms desde o início.
+        // Guardados fora do WAV, em arquivo lateral.
+        val markersMs: List<Long> = emptyList(),
+        // Trecho em repetição da guia e metrônomo. Só
+        // reprodução, nunca entram no WAV gravado.
+        val guideLoopEnabled: Boolean = false,
+        val guideLoopStartMs: Long = -1L,
+        val guideLoopEndMs: Long = -1L,
+        val guideLoopRounds: Int = 0,
+        val metronomeEnabled: Boolean = false,
+        val metronomeSolo: Boolean = false,
+        val metronomeBpm: Int = 100,
+        val metronomeBeats: Int = 4,
+        val metronomeBeatUnit: Int = 4,
+        val metronomeVolumePercent: Int = 60,
         // Onda real: pico de cada bloco capturado, agregado
         // em colunas rolando. Só leitura para desenhar.
         val wave1: List<Float> = emptyList(),
@@ -289,6 +304,31 @@ object AudioEngine {
     private var guidePreferredOutputId = -1
     private var guideRoutedGraceUntil = 0L
     private var guideTickerRunning = false
+    private var markersMs = mutableListOf<Long>()
+    private var guideLoopEnabled = false
+    private var guideLoopStartMs = -1L
+    private var guideLoopEndMs = -1L
+    private var guideLoopRounds = 0
+    private var metronomeEnabled = false
+    private var metronomeSolo = false
+    private var metronomeBpm = 100
+    private var metronomeBeats = 4
+    private var metronomeBeatUnit = 4
+    private var metronomeVolumePercent = 60
+    private var metronomeThread: Thread? = null
+    private var metronomeGeneration = 0
+    // O2: ouvinte em primeiro plano. Sem ele, o estado dinâmico
+    // não é copiado 20 vezes por segundo; gravação, notificação
+    // e retorno seguem. O serviço registra como ouvinte sempre,
+    // mas só pede estado dinâmico com a tela visível, marcado
+    // pela Activity em setForegroundListener.
+    @Volatile
+    private var foregroundListener = false
+
+    fun setForegroundListener(present: Boolean) {
+        foregroundListener = present
+        if (present) notifyListeners(structural = false)
+    }
 
     private var sessionId = 0
     private var captureThread: Thread? = null
@@ -489,6 +529,15 @@ object AudioEngine {
      * arquivo de novo, sem erro escondido.
      */
     private fun restoreGuideLocked(ctx: Context) {
+        guideLoopEnabled = prefs().getBoolean("guia_trecho_ligado", false)
+        guideLoopStartMs = prefs().getLong("guia_trecho_inicio", -1L)
+        guideLoopEndMs = prefs().getLong("guia_trecho_fim", -1L)
+        metronomeEnabled = prefs().getBoolean("metronomo_ligado", false)
+        metronomeBpm = prefs().getInt("metronomo_bpm", 100).coerceIn(30, 240)
+        metronomeBeats = prefs().getInt("metronomo_tempos", 4)
+        metronomeBeatUnit = prefs().getInt("metronomo_unidade", 4)
+        metronomeVolumePercent =
+            prefs().getInt("metronomo_volume", 60).coerceIn(0, 100)
         guideUri = prefs().getString("guia_uri", "") ?: ""
         guideName = prefs().getString("guia_nome", "") ?: ""
         guideDurationMs = prefs().getLong("guia_duracao_ms", 0L)
@@ -640,14 +689,31 @@ object AudioEngine {
             },
             guideOutputName = guideOutputName,
             guideReady = guideUri.isNotBlank() && !guidePermissionLost,
+            markersMs = markersMs.toList(),
+            guideLoopEnabled = guideLoopEnabled,
+            guideLoopStartMs = guideLoopStartMs,
+            guideLoopEndMs = guideLoopEndMs,
+            guideLoopRounds = guideLoopRounds,
+            metronomeEnabled = metronomeEnabled,
+            metronomeSolo = metronomeSolo,
+            metronomeBpm = metronomeBpm,
+            metronomeBeats = metronomeBeats,
+            metronomeBeatUnit = metronomeBeatUnit,
+            metronomeVolumePercent = metronomeVolumePercent,
             wave1 = liveWave1.toList(),
             wave2 = liveWave2.toList(),
         )
     }
 
     private fun notifyListeners(structural: Boolean) {
-        val state = snapshot()
+        // O2: sem tela em primeiro plano, o tique dinâmico de
+        // 20 por segundo não copia o State inteiro. Mudança
+        // estrutural continua chegando ao serviço, que mantém
+        // notificação e gravação com a tela apagada.
+        if (!structural && !foregroundListener) return
         val targets = synchronized(lock) { listeners.toList() }
+        if (targets.isEmpty()) return
+        val state = snapshot()
         mainHandler.post {
             for (listener in targets) {
                 try {
@@ -897,22 +963,25 @@ object AudioEngine {
             ?: ""
     }
 
-    fun refreshDevices() {
-        try {
+    /** Devolve true se a lista de aparelhos mudou. A volta ao
+     * app usa isso para não redesenhar quando nada mudou. */
+    fun refreshDevices(): Boolean {
+        return try {
             refreshDevicesInternal()
         } catch (failure: Throwable) {
             noteDiagnostic(I18n.s(R.string.s045), failure)
             notifyListeners(structural = true)
+            true
         }
     }
 
-    private fun refreshDevicesInternal() {
+    private fun refreshDevicesInternal(): Boolean {
         val manager = audioManager ?: run {
             synchronized(lock) {
                 diagnosticError = I18n.s(R.string.s046) +
                     I18n.s(R.string.s047)
             }
-            return
+            return false
         }
         // Entradas pelo nome: USB primeiro, como sempre, mais
         // o microfone interno e o microfone do fone com fio,
@@ -1149,6 +1218,7 @@ object AudioEngine {
         }
         if (changed) notifyListeners(structural = true)
         if (changed || selectionChanged) maybeStartDesiredMonitor()
+        return changed || selectionChanged
     }
 
     /**
@@ -1504,6 +1574,261 @@ object AudioEngine {
     }
 
     /** Arma ou desarma a guia para a próxima gravação. */
+
+    /** Marca o instante atual da gravação sem parar. O marcador
+     * vai para arquivo lateral junto do WAV, nunca dentro dele,
+     * e é gravado na hora para sobreviver a fechar o app. */
+    fun addMarker() {
+        val targets: List<File>
+        val atMs: Long
+        synchronized(lock) {
+            if (!recording) return
+            atMs = (SystemClock.elapsedRealtime() - recordStartedAt)
+                .coerceAtLeast(0L)
+            if (markersMs.lastOrNull()?.let { atMs - it < 250L } == true) {
+                return
+            }
+            markersMs.add(atMs)
+            targets = listOfNotNull(writer?.target, writer2?.target)
+        }
+        val copy = synchronized(lock) { markersMs.toList() }
+        for (target in targets) {
+            try {
+                RecordingStore.writeMarkers(target, copy)
+            } catch (_: Throwable) {
+            }
+        }
+        notifyListeners(structural = true)
+    }
+
+    fun setGuideLoopEnabled(enabled: Boolean) {
+        synchronized(lock) {
+            guideLoopEnabled = enabled
+            if (enabled) guideLoopRounds = 0
+            prefs().edit().putBoolean("guia_trecho_ligado", enabled).apply()
+        }
+        notifyListeners(structural = true)
+    }
+
+    /** Marca início ou fim do trecho na posição atual da guia. */
+    fun markGuideLoopPoint(start: Boolean) {
+        synchronized(lock) {
+            val position = if (guidePlaying && guidePrepared) {
+                try {
+                    guidePlayer?.currentPosition?.toLong() ?: guidePositionMs
+                } catch (_: Throwable) {
+                    guidePositionMs
+                }
+            } else {
+                guidePositionMs
+            }
+            if (start) {
+                guideLoopStartMs = position.coerceAtLeast(0L)
+                if (guideLoopEndMs in 0..guideLoopStartMs) {
+                    guideLoopEndMs = -1L
+                }
+            } else {
+                guideLoopEndMs = position.coerceAtLeast(0L)
+                if (guideLoopStartMs >= guideLoopEndMs) {
+                    guideLoopStartMs = 0L
+                }
+            }
+            guideLoopRounds = 0
+            prefs().edit()
+                .putLong("guia_trecho_inicio", guideLoopStartMs)
+                .putLong("guia_trecho_fim", guideLoopEndMs)
+                .apply()
+        }
+        notifyListeners(structural = true)
+    }
+
+    fun clearGuideLoop() {
+        synchronized(lock) {
+            guideLoopEnabled = false
+            guideLoopStartMs = -1L
+            guideLoopEndMs = -1L
+            guideLoopRounds = 0
+            prefs().edit()
+                .putBoolean("guia_trecho_ligado", false)
+                .putLong("guia_trecho_inicio", -1L)
+                .putLong("guia_trecho_fim", -1L)
+                .apply()
+        }
+        notifyListeners(structural = true)
+    }
+
+    fun setMetronomeEnabled(enabled: Boolean) {
+        synchronized(lock) {
+            metronomeEnabled = enabled
+            if (!enabled) metronomeSolo = false
+            prefs().edit().putBoolean("metronomo_ligado", enabled).apply()
+        }
+        updateMetronome()
+        notifyListeners(structural = true)
+    }
+
+    fun setMetronomeSolo(solo: Boolean) {
+        synchronized(lock) {
+            metronomeSolo = solo
+            if (solo) metronomeEnabled = true
+        }
+        updateMetronome()
+        notifyListeners(structural = true)
+    }
+
+    fun setMetronomeBpm(bpm: Int) {
+        synchronized(lock) {
+            metronomeBpm = bpm.coerceIn(30, 240)
+            prefs().edit().putInt("metronomo_bpm", metronomeBpm).apply()
+        }
+        updateMetronome()
+        notifyListeners(structural = false)
+    }
+
+    fun setMetronomeSignature(beats: Int, unit: Int) {
+        synchronized(lock) {
+            metronomeBeats = beats.coerceIn(1, 12)
+            metronomeBeatUnit = unit.coerceIn(2, 16)
+            prefs().edit()
+                .putInt("metronomo_tempos", metronomeBeats)
+                .putInt("metronomo_unidade", metronomeBeatUnit)
+                .apply()
+        }
+        updateMetronome()
+        notifyListeners(structural = true)
+    }
+
+    fun setMetronomeVolume(percent: Int) {
+        synchronized(lock) {
+            metronomeVolumePercent = percent.coerceIn(0, 100)
+            prefs().edit()
+                .putInt("metronomo_volume", metronomeVolumePercent)
+                .apply()
+        }
+        notifyListeners(structural = false)
+    }
+
+    /** Liga ou desliga a thread do clique conforme o estado:
+     * metrônomo armado toca junto com a guia, ou sozinho no
+     * modo solo. É só reprodução, fora do WAV, como a guia. */
+    private fun updateMetronome() {
+        val shouldRun = synchronized(lock) {
+            metronomeEnabled && (metronomeSolo || guidePlaying)
+        }
+        synchronized(lock) {
+            metronomeGeneration += 1
+            if (!shouldRun) {
+                metronomeThread?.interrupt()
+                metronomeThread = null
+                return
+            }
+            val generation = metronomeGeneration
+            metronomeThread?.interrupt()
+            metronomeThread = Thread({
+                metronomeLoop(generation)
+            }, "riva-metronomo").apply {
+                isDaemon = true
+                start()
+            }
+        }
+    }
+
+    private fun metronomeLoop(generation: Int) {
+        var track: AudioTrack? = null
+        try {
+            val minBuffer = AudioTrack.getMinBufferSize(
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+            ).coerceAtLeast(4096)
+            track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(SAMPLE_RATE)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(minBuffer)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+            track.play()
+            var beat = 0
+            var nextAt = SystemClock.elapsedRealtime()
+            while (synchronized(lock) {
+                    generation == metronomeGeneration && metronomeEnabled &&
+                        (metronomeSolo || guidePlaying)
+                }
+            ) {
+                val bpm: Int
+                val beats: Int
+                val unit: Int
+                val volume: Int
+                synchronized(lock) {
+                    bpm = metronomeBpm
+                    beats = metronomeBeats
+                    unit = metronomeBeatUnit
+                    volume = metronomeVolumePercent
+                }
+                // BPM conta semínimas. Em 6/8 o clique é a colcheia,
+                // metade do tempo da semínima.
+                val intervalMs = if (unit == 8) {
+                    30000L / bpm.coerceAtLeast(1)
+                } else {
+                    60000L / bpm.coerceAtLeast(1)
+                }
+                val accent = beat % beats.coerceAtLeast(1) == 0
+                val click = clickSamples(accent, volume)
+                track.write(click, 0, click.size)
+                beat += 1
+                nextAt += intervalMs
+                val sleep = nextAt - SystemClock.elapsedRealtime()
+                if (sleep > 0L) {
+                    Thread.sleep(sleep)
+                } else {
+                    nextAt = SystemClock.elapsedRealtime()
+                }
+            }
+        } catch (_: InterruptedException) {
+        } catch (failure: Throwable) {
+            noteDiagnostic(I18n.s(R.string.s011), failure)
+        } finally {
+            try {
+                track?.stop()
+            } catch (_: Throwable) {
+            }
+            try {
+                track?.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Clique gerado: seno curto com decaimento, acento mais
+     * agudo e forte no primeiro tempo. Sem arquivo. */
+    private fun updateMetronomeLockedLater() {
+        mainHandler.post { updateMetronome() }
+    }
+
+    private fun clickSamples(accent: Boolean, volumePercent: Int): ShortArray {
+        val frames = SAMPLE_RATE * 45 / 1000
+        val frequency = if (accent) 1760.0 else 1175.0
+        val peak = (volumePercent.coerceIn(0, 100) / 100.0) *
+            (if (accent) 0.9 else 0.6) * 32767.0
+        return ShortArray(frames) { index ->
+            val decay = 1.0 - index.toDouble() / frames
+            (kotlin.math.sin(
+                2.0 * Math.PI * frequency * index / SAMPLE_RATE,
+            ) * peak * decay * decay).toInt().toShort()
+        }
+    }
+
     fun setGuideEnabled(enabled: Boolean) {
         try {
             synchronized(lock) {
@@ -1896,6 +2221,7 @@ object AudioEngine {
                         guidePositionMs = guideDurationMs
                     }
                 }
+                updateMetronome()
                 notifyListeners(structural = true)
             }
             player.setOnErrorListener { _, what, extra ->
@@ -2054,6 +2380,7 @@ object AudioEngine {
                 guideFinished = false
                 guideError = ""
             }
+            updateMetronome()
             scheduleGuideTicker()
             notifyListeners(structural = true)
             true
@@ -2088,6 +2415,7 @@ object AudioEngine {
             guidePlaying = false
             guidePaused = true
             guideFinished = false
+            updateMetronomeLockedLater()
         }
         notifyListeners(structural = true)
     }
@@ -2119,6 +2447,7 @@ object AudioEngine {
                 guidePositionMs = 0L
                 if (message.isNotBlank()) guideError = message
             }
+            updateMetronome()
             notifyListeners(structural = true)
         }
     }
@@ -2211,8 +2540,27 @@ object AudioEngine {
                 }
                 if (playing && guidePrepared) {
                     try {
-                        val position = guidePlayer
+                        var position = guidePlayer
                             ?.currentPosition?.toLong() ?: 0L
+                        // Trecho em repetição: ao passar do fim,
+                        // volta ao início e conta a volta. Só
+                        // reprodução, fora do WAV.
+                        val loopSeek = synchronized(lock) {
+                            if (guideLoopEnabled &&
+                                guideLoopStartMs >= 0L &&
+                                guideLoopEndMs > guideLoopStartMs &&
+                                position >= guideLoopEndMs
+                            ) {
+                                guideLoopRounds += 1
+                                guideLoopStartMs
+                            } else {
+                                -1L
+                            }
+                        }
+                        if (loopSeek >= 0L) {
+                            guidePlayer?.seekTo(loopSeek.toInt())
+                            position = loopSeek
+                        }
                         synchronized(lock) {
                             guidePositionMs = position.coerceAtLeast(0L)
                             if (guideDurationMs > 0L) {
@@ -2270,7 +2618,8 @@ object AudioEngine {
                 noteDiagnostic(I18n.s(R.string.s120), failure)
             }
             if (keepGoing) {
-                mainHandler.postDelayed(this, 250L)
+                val loopOn = synchronized(lock) { guideLoopEnabled }
+                mainHandler.postDelayed(this, if (loopOn) 50L else 250L)
             } else {
                 synchronized(lock) { guideTickerRunning = false }
             }
@@ -3954,6 +4303,7 @@ object AudioEngine {
                 peakBucketAt2 = 0L
                 recordingCompensationMs = compensationMs
                 recording = true
+                markersMs = mutableListOf()
                 recordingDual = dual
                 directRecording = direct
                 serviceFailed = false
@@ -4129,6 +4479,18 @@ object AudioEngine {
                     } catch (_: Throwable) {
                         // Onda guardada é apoio da biblioteca.
                         // Falha nela nunca desfaz o WAV salvo.
+                    }
+                    try {
+                        val markers = synchronized(lock) {
+                            markersMs.toList()
+                        }
+                        if (markers.isNotEmpty()) {
+                            RecordingStore.writeMarkers(
+                                current.target,
+                                markers,
+                            )
+                        }
+                    } catch (_: Throwable) {
                     }
                 } catch (e: Throwable) {
                     if (failure == null) failure = e

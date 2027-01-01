@@ -26,6 +26,22 @@ object UpdateChecker {
         "https://api.github.com/repos/" + REPO + "/releases/latest"
     private const val PREF_LAST_CHECK = "last_update_check"
 
+    // A5: download cancelável ao sair da tela. Cancelar fecha a
+    // conexão e o parcial é apagado, nunca vira instalável.
+    @Volatile
+    private var activeConnection: HttpURLConnection? = null
+
+    @Volatile
+    private var downloadCancelled = false
+
+    fun cancelDownload() {
+        downloadCancelled = true
+        try {
+            activeConnection?.disconnect()
+        } catch (_: Throwable) {
+        }
+    }
+
     data class Release(
         val tag: String,
         val version: String,
@@ -136,7 +152,9 @@ object UpdateChecker {
         val dir = File(ctx.cacheDir, "update").apply { mkdirs() }
         val partial = File(dir, name + ".part")
         val out = File(dir, name)
+        downloadCancelled = false
         val c = URL(url).openConnection() as HttpURLConnection
+        activeConnection = c
         try {
             c.requestMethod = "GET"
             c.instanceFollowRedirects = true
@@ -165,6 +183,9 @@ object UpdateChecker {
                 partial.outputStream().use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
+                        if (downloadCancelled) {
+                            throw IOException(I18n.s(R.string.s748))
+                        }
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
@@ -215,6 +236,7 @@ object UpdateChecker {
             partial.delete()
             throw IOException(e.message ?: I18n.s(R.string.s748), e)
         } finally {
+            if (activeConnection === c) activeConnection = null
             c.disconnect()
         }
     }

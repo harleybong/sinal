@@ -17,6 +17,40 @@ import java.nio.ByteOrder
  */
 object RecordingStore {
 
+    // O6: cache da biblioteca. A lista só relê o disco quando a
+    // assinatura da pasta muda, nome, tamanho e mtime dos WAV.
+    // A tela pede em segundo plano e mostra o cache na hora.
+    @Volatile
+    private var cachedList: List<Recording>? = null
+
+    @Volatile
+    private var cachedSignature: String = ""
+
+    private val peaksCache = mutableMapOf<String, Pair<Long, List<Float>>>()
+
+    fun invalidateCache() {
+        cachedList = null
+        cachedSignature = ""
+        synchronized(peaksCache) { peaksCache.clear() }
+    }
+
+    private fun signature(dirs: List<File>): String {
+        val builder = StringBuilder()
+        for (dir in dirs) {
+            builder.append(dir.absolutePath).append(':')
+                .append(dir.lastModified()).append(';')
+            val names = dir.list { _, name ->
+                name.lowercase().endsWith(".wav")
+            } ?: emptyArray()
+            for (name in names.sorted()) {
+                val file = File(dir, name)
+                builder.append(name).append(':').append(file.length())
+                    .append(':').append(file.lastModified()).append(',')
+            }
+        }
+        return builder.toString()
+    }
+
     @Volatile
     var lastError: String? = null
         private set
@@ -70,15 +104,23 @@ object RecordingStore {
                 dir,
                 oldDir?.takeIf { it.exists() && it != dir },
             )
+            val sig = signature(dirs)
+            val cached = cachedList
+            if (cached != null && sig == cachedSignature) {
+                return cached
+            }
             val files = dirs.flatMap { folder ->
                 folder.listFiles { file ->
                     file.isFile &&
                         file.name.lowercase().endsWith(".wav")
                 }?.toList() ?: emptyList()
             }
-            files
+            val result = files
                 .mapNotNull { parse(it) }
                 .sortedByDescending { it.modifiedAt }
+            cachedList = result
+            cachedSignature = sig
+            result
         } catch (error: Throwable) {
             noteError(I18n.s(R.string.s703), error)
             emptyList()
@@ -221,18 +263,141 @@ object RecordingStore {
         return try {
             val sidecar = peaksFile(file)
             if (!sidecar.isFile) return emptyList()
-            sidecar.readBytes().map { (it.toInt() and 0xff) / 255f }
+            val stamp = sidecar.lastModified() * 31L + sidecar.length()
+            synchronized(peaksCache) {
+                peaksCache[file.absolutePath]?.let { (cachedStamp, peaks) ->
+                    if (cachedStamp == stamp) return peaks
+                }
+            }
+            val peaks = sidecar.readBytes()
+                .map { (it.toInt() and 0xff) / 255f }
+            synchronized(peaksCache) {
+                peaksCache[file.absolutePath] = stamp to peaks
+            }
+            peaks
         } catch (_: Throwable) {
             emptyList()
+        }
+    }
+
+    /** Marcadores fora do WAV: arquivo lateral versionado com
+     * os instantes em ms. Sobrevive a fechar o app e nunca
+     * toca nos bytes do WAV. */
+    fun markersFile(file: File): File =
+        File(file.parentFile, file.name + ".marcadores.json")
+
+    fun writeMarkers(file: File, markersMs: List<Long>) {
+        val body = "{\"versao\":1,\"marcadores_ms\":[" +
+            markersMs.joinToString(",") + "]}"
+        markersFile(file).writeText(body)
+    }
+
+    fun readMarkers(file: File): List<Long> {
+        return try {
+            val sidecar = markersFile(file)
+            if (!sidecar.isFile) return emptyList()
+            Regex("-?\\d+").findAll(sidecar.readText())
+                .map { it.value.toLong() }
+                .filter { it >= 0L }
+                .drop(1)
+                .toList()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Cópia alinhada da faixa: deslocamento positivo põe
+     * silêncio no começo, negativo apara o começo, sempre em
+     * quadros inteiros. Original intacto, cópia nova na mesma
+     * pasta com nome claro, picos e marcadores deslocados
+     * junto quando existem.
+     */
+    fun exportAligned(recording: Recording, offsetMs: Long): File? {
+        return try {
+            val source = recording.file
+            val frameBytes = recording.channels * 2
+            if (frameBytes <= 0 || recording.sampleRate <= 0) return null
+            val shiftFrames = Math.round(
+                offsetMs.toDouble() * recording.sampleRate / 1000.0,
+            )
+            val data = source.readBytes()
+            if (data.size < 44) return null
+            val pcm = data.copyOfRange(44, data.size)
+            val usable = pcm.size - pcm.size % frameBytes
+            val shifted: ByteArray = when {
+                shiftFrames > 0L -> {
+                    val silence = ByteArray(
+                        (shiftFrames * frameBytes).toInt(),
+                    )
+                    silence + pcm.copyOf(usable)
+                }
+                shiftFrames < 0L -> {
+                    val drop = (-shiftFrames * frameBytes).toInt()
+                        .coerceAtMost(usable)
+                    pcm.copyOfRange(drop, usable)
+                }
+                else -> pcm.copyOf(usable)
+            }
+            if (shifted.isEmpty()) return null
+            val header = RustCore.wavHeader(
+                recording.channels,
+                recording.sampleRate,
+                shifted.size.toLong(),
+            ) ?: return null
+            val base = source.name.removeSuffix(".wav")
+            val sign = if (offsetMs >= 0L) "+" else ""
+            var target = File(
+                source.parentFile,
+                base + "-alinhada" + sign + offsetMs + "ms.wav",
+            )
+            var suffix = 2
+            while (target.exists()) {
+                target = File(
+                    source.parentFile,
+                    base + "-alinhada" + sign + offsetMs + "ms-" +
+                        suffix + ".wav",
+                )
+                suffix += 1
+            }
+            target.outputStream().use { output ->
+                output.write(header)
+                output.write(shifted)
+            }
+            try {
+                val peaks = readPeaks(source)
+                if (peaks.isNotEmpty()) {
+                    val buckets = (offsetMs / 250L).toInt()
+                    val moved = when {
+                        buckets > 0 -> List(buckets) { 0f } + peaks
+                        buckets < 0 -> peaks.drop(-buckets)
+                        else -> peaks
+                    }
+                    if (moved.isNotEmpty()) writePeaks(target, moved)
+                }
+                val markers = readMarkers(source)
+                    .map { it + offsetMs }
+                    .filter { it >= 0L }
+                if (markers.isNotEmpty()) writeMarkers(target, markers)
+            } catch (_: Throwable) {
+            }
+            invalidateCache()
+            target
+        } catch (error: Throwable) {
+            noteError(I18n.s(R.string.riva_align_title), error)
+            null
         }
     }
 
     fun deleteWithPeaks(file: File): Boolean {
         try {
             peaksFile(file).delete()
+            markersFile(file).delete()
         } catch (_: Throwable) {
         }
-        return file.delete()
+        val deleted = file.delete()
+        if (deleted) invalidateCache()
+        return deleted
     }
 
     fun shareUriName(file: File): String = "recordings/" + file.name
